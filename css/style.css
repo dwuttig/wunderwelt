@@ -1,0 +1,258 @@
+/* Wunderwelt – gleicher Aufbau überall, Farben je Welt (data-theme). */
+:root { --round: 22px; }
+
+/* Zellwelt: kühles Schiefergrau, warmes Bernsteinlicht (auch Startseite) */
+:root, [data-theme="zelle"] {
+  --ink: #fff4e4; --ink-soft: #bcd0d6; --title: #ffe9ce;
+  --amber: #ffbd75; --amber-deep: #e88f4e; --on-accent: #33180a;
+  --night: #0b171e; --glass: rgba(16, 32, 41, 0.62); --edge: rgba(255, 222, 188, 0.22);
+  --card: linear-gradient(165deg, rgba(48, 66, 74, 0.72), rgba(14, 28, 36, 0.75));
+  --font-title: "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, sans-serif;
+}
+/* Garten: Himmel, Wiese, Sonnengelb */
+[data-theme="garten"] {
+  --ink: #fbfff0; --ink-soft: #e0efd0; --title: #fffbe0;
+  --amber: #ffe35c; --amber-deep: #f0b020; --on-accent: #2c2400;
+  --night: #123a24; --glass: rgba(14, 48, 28, 0.76); --edge: rgba(214, 255, 160, 0.35);
+  --card: linear-gradient(180deg, rgba(48, 110, 150, 0.85) 0%, rgba(30, 84, 44, 0.9) 62%);
+}
+/* Lichtlabor: tiefes Violett, Regenbogenlicht */
+[data-theme="licht"] {
+  --ink: #f8f2ff; --ink-soft: #c9bce8; --title: #f4eaff;
+  --amber: #d6a8ff; --amber-deep: #8f6cf0; --on-accent: #1a0a38;
+  --night: #0a0620; --glass: rgba(26, 16, 56, 0.7); --edge: rgba(190, 160, 255, 0.3);
+  --card: linear-gradient(150deg, rgba(62, 32, 110, 0.82), rgba(16, 10, 44, 0.85) 60%, rgba(20, 50, 90, 0.8));
+}
+/* Chemielabor: Petrol, Türkis, Werkbank */
+[data-theme="labor"] {
+  --ink: #effffd; --ink-soft: #b4dcdc; --title: #dcfffa;
+  --amber: #63ecd6; --amber-deep: #22b4b0; --on-accent: #03282a;
+  --night: #04161f; --glass: rgba(6, 42, 52, 0.74); --edge: rgba(130, 240, 225, 0.3);
+  --card: linear-gradient(180deg, rgba(18, 84, 92, 0.82), rgba(6, 34, 46, 0.9));
+}
+/* Weltraum: Nachtblau und Sternenlicht */
+[data-theme="weltraum"] {
+  --ink: #f0f4ff; --ink-soft: #aebbe0; --title: #e8eeff;
+  --amber: #a9c4ff; --amber-deep: #6d8ce8; --on-accent: #071238;
+  --night: #02040e; --glass: rgba(8, 12, 34, 0.72); --edge: rgba(150, 175, 255, 0.3);
+  --card: radial-gradient(circle at 20% 18%, #fff 0 1px, transparent 2px), radial-gradient(circle at 78% 30%, #cdd8ff 0 1px, transparent 2px), radial-gradient(circle at 62% 70%, #fff 0 1px, transparent 2px), radial-gradient(circle at 30% 82%, #cdd8ff 0 1px, transparent 2px), linear-gradient(165deg, rgba(30, 28, 76, 0.88), rgba(3, 6, 20, 0.9));
+}
+/* Schultafel: Grün, Kreide, Holz */
+[data-theme="tafel"] {
+  --ink: #fbfbf0; --ink-soft: #cfe0d0; --title: #fdfdf2;
+  --amber: #ffe27a; --amber-deep: #eec23c; --on-accent: #2e2600;
+  --night: #0d241b; --glass: rgba(10, 38, 28, 0.78); --edge: rgba(244, 244, 224, 0.4);
+  --card: linear-gradient(165deg, rgba(34, 82, 62, 0.92), rgba(14, 46, 34, 0.94));
+  --font-title: "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive;
+}
+[data-theme="tafel"] .glass, [data-theme="tafel"] .card { box-shadow: 0 0 0 3px rgba(130, 82, 42, 0.75), 0 18px 40px rgba(0, 0, 0, 0.35); }
+
+/* Körper: Dunkelrot und Rosé */
+[data-theme="koerper"] {
+  --ink: #fff2ee; --ink-soft: #ecc0bc; --title: #ffe6de;
+  --amber: #ff9c8a; --amber-deep: #e0586a; --on-accent: #36060c;
+  --night: #22050c; --glass: rgba(56, 10, 22, 0.72); --edge: rgba(255, 170, 160, 0.3);
+  --card: linear-gradient(160deg, rgba(132, 34, 48, 0.85), rgba(48, 8, 22, 0.9));
+}
+/* Werkstatt: Blaupause mit Messing */
+[data-theme="werkstatt"] {
+  --ink: #f0f8ff; --ink-soft: #b4cee8; --title: #eef8ff;
+  --amber: #ffc34d; --amber-deep: #e8941e; --on-accent: #2c1a00;
+  --night: #061830; --glass: rgba(8, 34, 68, 0.76); --edge: rgba(140, 200, 255, 0.38);
+  --card: linear-gradient(160deg, rgba(26, 78, 142, 0.85), rgba(6, 28, 62, 0.92));
+}
+/* Himmel: Blau und Weiß */
+[data-theme="himmel"] {
+  --ink: #ffffff; --ink-soft: #deedfa; --title: #ffffff;
+  --amber: #ffe27a; --amber-deep: #f4b83a; --on-accent: #302200;
+  --night: #163a68; --glass: rgba(14, 52, 96, 0.74); --edge: rgba(220, 242, 255, 0.42);
+  --card: linear-gradient(180deg, rgba(44, 106, 172, 0.88), rgba(80, 130, 172, 0.88));
+}
+/* Erdkunde: Berge, Meer, Abendsonne */
+[data-theme="erde"] {
+  --ink: #fff8ee; --ink-soft: #dcd2c8; --title: #fff0da;
+  --amber: #ffc070; --amber-deep: #e6803c; --on-accent: #321400;
+  --night: #101c2c; --glass: rgba(18, 32, 48, 0.74); --edge: rgba(255, 210, 160, 0.34);
+  --card: linear-gradient(180deg, rgba(52, 70, 112, 0.88), rgba(116, 82, 70, 0.88) 55%, rgba(22, 62, 78, 0.92));
+}
+/* Vulkan: Glut und Asche */
+[data-theme="vulkan"] {
+  --ink: #fff3e8; --ink-soft: #e0c0ac; --title: #ffe4c8;
+  --amber: #ffa43c; --amber-deep: #ee5a1c; --on-accent: #2e0c00;
+  --night: #160a0a; --glass: rgba(36, 14, 12, 0.78); --edge: rgba(255, 140, 60, 0.36);
+  --card: linear-gradient(180deg, rgba(50, 20, 24, 0.9), rgba(124, 42, 12, 0.9));
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: var(--night); }
+body, .card { color: var(--ink); }
+body {
+  color: var(--ink);
+  font: 18px/1.55 "Nunito", "Segoe UI Variable Text", "Segoe UI", ui-rounded, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; }
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+h1, h2, strong { font-family: var(--font-title); }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35), inset 0 0 40px color-mix(in srgb, var(--amber) 5%, transparent);
+}
+
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px; color: var(--ink-soft); }
+.crumbs a, .crumbs span { padding: 7px 14px; border-radius: 99px; border: 1px solid transparent; }
+.crumbs a { background: var(--glass); border-color: var(--edge); color: var(--ink); }
+.crumbs a:hover { border-color: var(--amber); }
+.crumbs span { color: var(--amber); }
+.crumbs i { font-style: normal; opacity: 0.5; }
+
+/* ---------- Übersichtsseiten ---------- */
+.overview { min-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px clamp(14px, 4vw, 48px) 28px; }
+.overview header { text-align: center; pointer-events: none; }
+.overview h1 {
+  font-size: clamp(38px, 6vw, 68px); font-weight: 650; letter-spacing: 0.01em; line-height: 1.1;
+  color: var(--title); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 22px color-mix(in srgb, var(--amber) 50%, transparent);
+}
+.overview header p { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); color: var(--ink); font-size: clamp(17px, 2.2vw, 22px); }
+.hero { flex: 1; min-height: 240px; cursor: grab; touch-action: pan-y; }
+.hero:active { cursor: grabbing; }
+
+.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.card {
+  width: clamp(132px, calc(16.6vw - 30px), 200px); display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 8px 14px 18px; border-radius: var(--round); border: 1px solid var(--edge);
+  background: var(--card); backdrop-filter: blur(12px);
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--amber); box-shadow: 0 0 34px color-mix(in srgb, var(--amber) 38%, transparent); }
+.card img { width: 130px; height: 130px; transition: transform 0.35s; }
+.card:hover img { transform: scale(1.1) rotate(-3deg); }
+.card strong { font-size: 22px; font-weight: 650; }
+.card span { color: var(--ink-soft); font-size: 15px; line-height: 1.35; }
+.card em { margin-top: 10px; font-style: normal; font-size: 13px; padding: 3px 12px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
+.card.soon em { background: rgba(188, 208, 214, 0.12); color: var(--ink-soft); }
+.empty { align-self: center; margin: 0 auto 30px; padding: 22px 34px; text-align: center; max-width: 560px; }
+
+/* ---------- Erklärseiten ---------- */
+.lesson {
+  height: 100%; display: grid; gap: 10px 18px; padding: 14px 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "crumbs crumbs" "view panel" "hint panel";
+}
+.lesson .crumbs { grid-area: crumbs; }
+.viewport { grid-area: view; display: flex; gap: 12px; min-width: 0; min-height: 0; }
+.frame { flex: 1; min-width: 0; cursor: grab; touch-action: none; }
+.frame:active { cursor: grabbing; }
+
+/* Zusatzfenster, z. B. „Blick von der Erde“. Das Bild darin zeichnet die Bühne. */
+.window {
+  align-self: flex-start; width: clamp(130px, 22vw, 290px); padding: 6px;
+  border: 1px solid var(--amber); border-radius: 16px;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--amber) 28%, transparent);
+}
+.window { background: transparent; }
+.window figcaption { background: var(--glass); border-radius: 10px; text-align: center; line-height: 1.25; padding: 2px 2px 8px; }
+.window figcaption b { display: block; font-size: 15px; font-weight: 650; }
+.window figcaption span { display: block; min-height: 2.5em; font-size: 14px; color: var(--amber); }
+.pane { width: 100%; aspect-ratio: 1; }
+.hint { grid-area: hint; text-align: center; color: var(--ink-soft); font-size: 14px; opacity: 0.75; }
+.panel { grid-area: panel; align-self: center; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; }
+.scroll { overflow-y: auto; min-height: 0; }
+.counter { color: var(--amber); font-size: 14px; }
+.panel h2 { font-size: 28px; line-height: 1.2; margin: 2px 0 10px; font-weight: 650; text-shadow: 0 0 24px color-mix(in srgb, var(--amber) 40%, transparent); }
+.text p + p { margin-top: 10px; }
+.text ul { margin: 8px 0 0 22px; }
+.text b { color: var(--amber); font-weight: 650; }
+.fact { margin-top: 14px; padding: 12px 16px; border-radius: 16px; background: color-mix(in srgb, var(--amber) 12%, transparent); border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent); font-size: 16px; }
+.fact b { display: block; color: var(--amber); }
+
+button {
+  font: inherit; font-size: 16px; color: var(--ink); cursor: pointer; border-radius: 99px;
+  border: 1px solid var(--edge); background: rgba(255, 255, 255, 0.05); padding: 9px 18px; min-height: 44px;
+}
+button:hover:not(:disabled) { border-color: var(--amber); }
+button:disabled { opacity: 0.35; cursor: default; }
+button.primary { background: linear-gradient(180deg, var(--amber), var(--amber-deep)); border-color: transparent; color: var(--on-accent); font-weight: 700; box-shadow: 0 0 24px color-mix(in srgb, var(--amber) 40%, transparent); }
+button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transparent); border-color: var(--amber); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.dots { display: flex; justify-content: center; }
+.dots button { width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.dots button::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 244, 228, 0.25); transition: 0.25s; }
+.dots button.done::after { background: color-mix(in srgb, var(--amber) 60%, transparent); }
+.dots button.on::after { background: var(--ink); box-shadow: 0 0 6px 3px var(--amber-deep); transform: scale(1.25); }
+.steps { display: flex; gap: 10px; }
+.steps button { flex: 1; font-size: 18px; min-height: 50px; }
+
+/* ---------- Rechentafel ---------- */
+.viewport.column { flex-direction: column; gap: 8px; }
+.board { display: flex; justify-content: center; align-items: center; gap: 28px; padding: 8px 16px; max-height: 38%; flex: none; }
+.board ol { list-style: none; overflow-y: auto; max-height: 100%; }
+.board li { visibility: hidden; font-size: 18px; line-height: 1.35; font-variant-numeric: tabular-nums; padding: 0 12px; border-radius: 10px; }
+.board li.on { visibility: visible; }
+.board li.now { background: color-mix(in srgb, var(--amber) 20%, transparent); color: var(--title); }
+.board li b { color: var(--amber); }
+.board pre { visibility: hidden; font: 600 19px/1.2 "Cascadia Mono", Consolas, monospace; padding-left: 22px; border-left: 1px solid var(--edge); }
+.board pre.on { visibility: visible; }
+.board pre:empty { display: none; }
+
+/* ---------- Schilder im 3D-Bild ---------- */
+.label { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.3s; }
+.label.on { opacity: 1; }
+/* Zahlen ohne Zeiger, mittig auf dem Punkt */
+.label.num::before, .label.num::after { display: none; }
+.label.num span { bottom: auto; top: 0; transform: translate(-50%, -50%); font-size: 19px; font-weight: 700; padding: 1px 8px; background: rgba(10, 24, 32, 0.6); border-color: transparent; font-variant-numeric: tabular-nums; }
+.label.num.cold span { color: #bfeaff; }
+.label.num.big span { font-size: 30px; padding: 2px 16px; border-color: rgba(255, 214, 170, 0.45); }
+.label::before { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #fff8ea; box-shadow: 0 0 8px 3px var(--amber); }
+.label::after { content: ""; position: absolute; left: -0.5px; top: -30px; width: 1px; height: 26px; background: linear-gradient(transparent, #ffe6c6); }
+.label span {
+  position: absolute; left: 0; bottom: 28px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 15px; line-height: 1.3; padding: 5px 13px; border-radius: 99px;
+  background: color-mix(in srgb, var(--night) 82%, transparent); border: 1px solid var(--edge);
+}
+
+/* ---------- Tablet hochkant und Handy ---------- */
+@media (max-width: 860px), (orientation: portrait) {
+  .lesson {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(200px, 1fr) auto;
+    grid-template-areas: "crumbs" "view" "panel";
+    padding: 10px; gap: 8px;
+  }
+  .hint { display: none; }
+  .label span { font-size: 12px; padding: 2px 8px; bottom: 22px; }
+  .label::after { top: -23px; height: 20px; }
+  .has-board .panel { max-height: 40vh; }
+  .board { max-height: 42%; padding: 5px 8px; gap: 10px; }
+  .board li { font-size: 14px; line-height: 1.3; padding: 0 5px; }
+  .board pre { font-size: 13px; padding-left: 8px; }
+  .label.num span { font-size: 13px; padding: 0 3px; }
+  .label.num.big span { font-size: 20px; padding: 1px 10px; }
+  .viewport { gap: 6px; }
+  .window { width: clamp(120px, 34vw, 230px); padding: 4px; }
+  .window figcaption b { font-size: 13px; }
+  .window figcaption span { font-size: 12px; }
+  .panel { max-height: 56vh; padding: 14px 16px; gap: 8px; font-size: 16px; }
+  .panel h2 { font-size: 22px; }
+  .crumbs { font-size: 13px; }
+  .crumbs a, .crumbs span { padding: 4px 10px; }
+  .card { width: min(200px, calc(50% - 8px)); }
+  .card strong { font-size: 19px; }
+  .card img { width: 96px; height: 96px; }
+}
+@media (max-height: 640px) and (orientation: landscape) {
+  body { font-size: 16px; }
+  .panel { padding: 14px 16px; gap: 6px; }
+  .panel h2 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

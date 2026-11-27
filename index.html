@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wunderwelt</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23ffbd75'/><circle cx='11' cy='11' r='4' fill='%23fff4e4'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="ui"></div>
+  <div id="labels"></div>
+  <noscript>Bitte schalte JavaScript ein, damit die Wunderwelt starten kann.</noscript>
+
+  <!-- 3D-Technik -->
+  <script src="js/engine/math.js"></script>
+  <script src="js/engine/geometry.js"></script>
+  <script src="js/engine/renderer.js"></script>
+  <script src="js/engine/stage.js"></script>
+  <script src="js/engine/themes.js"></script>
+  <script src="js/models/common.js"></script>
+  <script src="js/models/math.js"></script>
+  <script src="js/models/kit.js"></script>
+  <script src="js/catalog.js"></script>
+
+  <!-- Themen: neue Dateien hier eintragen (Thema vor seinen Unterthemen) -->
+  <script src="topics/biologie/krankheiten/thema.js"></script>
+  <script src="topics/biologie/krankheiten/viren.js"></script>
+  <script src="topics/biologie/krankheiten/bakterien.js"></script>
+  <script src="topics/biologie/pflanzen/thema.js"></script>
+  <script src="topics/biologie/pflanzen/wachsen.js"></script>
+  <script src="topics/biologie/pflanzen/vermehren.js"></script>
+  <script src="topics/biologie/pflanzen/photosynthese.js"></script>
+  <script src="topics/biologie/koerper/thema.js"></script>
+  <script src="topics/biologie/koerper/herz-und-blut.js"></script>
+  <script src="topics/biologie/koerper/verdauung.js"></script>
+  <script src="topics/physik/licht/thema.js"></script>
+  <script src="topics/physik/licht/farben.js"></script>
+  <script src="topics/physik/strom/thema.js"></script>
+  <script src="topics/physik/strom/stromkreis.js"></script>
+  <script src="topics/physik/kraefte/thema.js"></script>
+  <script src="topics/physik/kraefte/magnete.js"></script>
+  <script src="topics/physik/kraefte/schwerkraft.js"></script>
+  <script src="topics/chemie/stoffe/thema.js"></script>
+  <script src="topics/chemie/stoffe/wasser.js"></script>
+  <script src="topics/chemie/stoffe/mischen.js"></script>
+  <script src="topics/chemie/luft/thema.js"></script>
+  <script src="topics/chemie/luft/luft-erforschen.js"></script>
+  <script src="topics/astronomie/mond/thema.js"></script>
+  <script src="topics/astronomie/mond/mondphasen.js"></script>
+  <script src="topics/astronomie/sonnensystem/thema.js"></script>
+  <script src="topics/astronomie/sonnensystem/planeten.js"></script>
+  <script src="topics/astronomie/sonnensystem/tag-und-nacht.js"></script>
+  <script src="topics/mathematik/zahlen/thema.js"></script>
+  <script src="topics/mathematik/zahlen/zahlen.js"></script>
+  <script src="topics/mathematik/rechnen/thema.js"></script>
+  <script src="topics/mathematik/rechnen/plus-minus.js"></script>
+  <script src="topics/mathematik/rechnen/mal-geteilt.js"></script>
+  <script src="topics/mathematik/formen/thema.js"></script>
+  <script src="topics/mathematik/formen/formen-und-koerper.js"></script>
+  <script src="topics/mathematik/uhr/thema.js"></script>
+  <script src="topics/mathematik/uhr/uhrzeit.js"></script>
+  <script src="topics/erdkunde/wasser/thema.js"></script>
+  <script src="topics/erdkunde/wasser/wasserkreislauf.js"></script>
+  <script src="topics/erdkunde/vulkane/thema.js"></script>
+  <script src="topics/erdkunde/vulkane/vulkanausbruch.js"></script>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

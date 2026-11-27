@@ -1,0 +1,92 @@
+# Wunderwelt
+
+Lern-Web-App für ein 8-jähriges Kind. Alle sichtbaren Texte sind **Deutsch**.
+Statische Seite ohne Build-Schritt und ohne externe Abhängigkeiten: `index.html`
+muss per Doppelklick (file://) und offline funktionieren. Deshalb klassische
+`<script>`-Dateien (keine ES-Module, kein `fetch`) und nichts aus dem Netz laden.
+
+## Aufbau
+
+- `js/engine/` – eigene WebGL2-Engine (Mathe, Formen, Zeichner mit Glühen, Bühne)
+- `js/models/common.js` – wiederverwendbare 3D-Modelle und Farbwelt
+- `js/catalog.js` – die Bereiche, `addTopic`, `addLesson`
+- `js/app.js` – Seiten und Navigation (`#/bereich/thema/unterthema/schritt`)
+- `topics/<bereich>/<thema>/` – `thema.js` plus eine Datei je Unterthema
+
+Bereichs-IDs: `biologie`, `physik`, `chemie`, `mathematik`, `astronomie`, `erdkunde`.
+
+## Neues Thema hinzufügen
+
+1. Ordner `topics/<bereich>/<thema>/` mit `thema.js` (`WW.addTopic`) anlegen.
+2. Je Unterthema eine Datei mit `WW.addLesson`. Vorlage:
+   `topics/biologie/krankheiten/viren.js`.
+3. Dateien in `index.html` eintragen, `thema.js` vor den Unterthemen.
+
+Ein Schritt ist `{ title, text, fact, scene, view }`.
+
+- `scene(scene)` baut das Bild mit `scene.add(node)` und
+  `scene.label(text, node, offset)` und gibt `update(t)` zurück.
+- `update` berechnet alles **nur aus `t`** (Sekunden) und läuft meist als
+  Schleife (`const q = t % 10`), damit „Nochmal zeigen“ funktioniert.
+- `view`: `{ radius, target, yaw, pitch }`. `radius` ist der halbe sichtbare
+  Ausschnitt; die Kamera passt sich dem freien Platz an.
+- Geometrie mit `WW.models.once(key, fn)` nur einmal erzeugen.
+- Viele Kopien eines Virus: `virus({ simple: true })`.
+- `scene.hud(node)` und `scene.hudLabel(...)` zeigen Einblendungen, die beim
+  Drehen stehen bleiben (Thermometer).
+- Zusatzfenster: `window: 'Überschrift'` im `addLesson`, dann in **jedem**
+  Schritt `scene.window(node)` und `scene.caption(text)`. Beim Mond zeigt es
+  immer den Blick von der Erde.
+- Fertige Modelle in `WW.models`: u. a. `beam` (Lichtstrahl), `sun`, `moon`,
+  `earth`, `water`, `virus`, `cell`.
+- Nur von der Sonne beleuchten: `mat({ sun: richtung })`.
+- Rechenschritte: `calc: [Zeilen]` (optional `written`) am Schritt, in der
+  Szene `scene.calc(n)` passend zur Bewegung. Rechenszenen laufen einmal ab
+  und bleiben stehen (kein `t % …`). Schulschreibweise: `·`, `:`, `−`.
+  Bausteine in `WW.models.math` (`js/models/math.js`).
+- Baukasten `WW.kit` (`js/models/kit.js`): `ball`, `box`, `lathe`, `tube`,
+  `rod`, `arrow`, `along`, `flow` (strömende Punkte), `glow`, `child`,
+  `decor`, `paint`/`own` (Materialien).
+- Farbiges Licht ohne Schattierung: `mat({ flat: true })`; additiv gemischte
+  oder sehr helle Farben bleichen durch das Glühen aus.
+
+## Welten (Stil je Fachgebiet bzw. Thema)
+
+| Welt | Hintergrund | benutzt von |
+|---|---|---|
+| `zelle` | Schiefergrau, Zellteile, Bernstein (Vorbild: Mitochondrien-Bild) | Start, Biologie, Krankheiten |
+| `garten` | Himmel, Hügel, treibende Blätter | Biologie › Pflanzen |
+| `licht` | violett, Regenbogenstreifen, Gitterboden | Physik |
+| `labor` | Petrol, Waben, Kolben auf der Werkbank | Chemie |
+| `weltraum` | Sterne, Nebel, ferne Planeten | Astronomie |
+| `tafel` | grüne Schultafel mit Kreide und Holzrahmen | Mathematik |
+| `koerper` | dunkelrotes Gewebe, Blutkörperchen | Biologie › Körper |
+| `werkstatt` | Blaupause, Leiterbahnen, Zahnräder | Physik › Strom, Kräfte |
+| `himmel` | blauer Himmel mit Wolken | Chemie › Luft |
+| `erde` | Abendhimmel, Berge, Meer | Erdkunde |
+| `vulkan` | Glut, Asche, rissiger Fels | Erdkunde › Vulkane |
+
+Jedes neue Thema bekommt die Welt, die zu ihm passt: `theme: '…'` in
+`addTopic` (sonst gilt die des Bereichs). Passt keine, eine neue anlegen:
+Eintrag in `js/engine/themes.js`, Bild im Shader `BACK_FS` (`renderer.js`),
+Farbblock `[data-theme="…"]` in `style.css`.
+
+Gemeinsam bleibt: Aufbau der Seiten, Bedienung, glasige leuchtende 3D-Modelle
+(`WW.models.skin` / `solid`), gut lesbarer Text auf `--glass`. Hintergründe
+bleiben dunkel bis mittelhell. `WW.bubbles` mit `inner >= 2` ist Deko und
+nimmt automatisch das Aussehen der Welt an.
+
+## Texte
+
+Du-Form, kurze Sätze, ein Gedanke je Absatz, wichtige Wörter in `<b>`.
+Fachwörter erklären. Fakten müssen stimmen; Vereinfachungen dürfen nichts
+Falsches behaupten.
+
+## Testen
+
+`node tools/check.js` (oder `node tools/check.js luft` für einzelne Dateien)
+baut jede Szene ohne Browser auf und meldet Fehler. Dafür müssen neue Dateien
+in `topics/` liegen. Danach im Browser ansehen:
+`python -m http.server 8765` im Projektordner, dann jeden neuen Schritt in
+breitem und schmalem Fenster ansehen. Zu einem Zeitpunkt springen (Konsole):
+`WW.stage.sceneTime = 6; WW.stage.paused = true`.
