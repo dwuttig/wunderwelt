@@ -221,6 +221,63 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
   background: color-mix(in srgb, var(--night) 82%, transparent); border: 1px solid var(--edge);
 }
 
+/* ---------- Lichtlabor (Werkbank zum Ausprobieren) ---------- */
+.lab {
+  height: 100%; display: grid; gap: 10px 14px; padding: 14px 18px;
+  grid-template-columns: clamp(200px, 18vw, 240px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "crumbs crumbs" "inv bench" "inv bar";
+}
+.lab .crumbs { grid-area: crumbs; }
+.inventory { grid-area: inv; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.2s, box-shadow 0.2s; }
+.inventory h2 { font-size: 24px; font-weight: 650; text-align: center; line-height: 1.1; }
+.inventory .note { font-size: 14px; color: var(--ink-soft); text-align: center; margin-top: -6px; }
+.inventory h3 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); margin: 4px 4px 6px; }
+.inventory .items { display: grid; gap: 8px; }
+.inventory.target, .bench.target { border-color: var(--amber); box-shadow: 0 0 34px color-mix(in srgb, var(--amber) 38%, transparent); }
+.item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 12px 4px 4px; border-radius: 16px; text-align: left;
+  font-size: 15px; line-height: 1.2; touch-action: none; cursor: grab; background: rgba(255, 255, 255, 0.04);
+}
+.item:active { cursor: grabbing; }
+.item canvas { flex: none; pointer-events: none; }
+.item span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.bench { grid-area: bench; position: relative; min-height: 0; overflow: hidden; background: rgba(10, 6, 32, 0.5); transition: border-color 0.2s, box-shadow 0.2s; }
+.bench-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.ghost-item { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 5; opacity: 0.85; filter: drop-shadow(0 0 12px var(--amber)); }
+.ghost-item canvas { display: block; }
+.labbar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 18px; }
+.labbar .about { flex: 1 1 320px; }
+.labbar h2 { font-size: 21px; font-weight: 650; line-height: 1.2; }
+.labbar p { font-size: 16px; line-height: 1.45; }
+.labbar p b { color: var(--amber); font-weight: 650; }
+.labbar .tools { flex: 0 1 auto; justify-content: flex-end; }
+.chips { display: flex; gap: 6px; }
+.chips button { padding: 6px 12px; border-color: color-mix(in srgb, var(--chip) 60%, transparent); }
+.chips button::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 8px var(--chip); vertical-align: -1px; }
+.chips button.on { background: color-mix(in srgb, var(--chip) 25%, transparent); border-color: var(--chip); }
+
+@media (max-width: 860px), (orientation: portrait) {
+  .lab {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(220px, 1fr) auto;
+    grid-template-areas: "crumbs" "inv" "bench" "bar";
+    padding: 10px; gap: 8px;
+  }
+  .inventory { flex-direction: row; align-items: stretch; overflow-x: auto; overflow-y: hidden; padding: 8px; gap: 12px; }
+  .inventory h2, .inventory .note { display: none; }
+  .inventory section { flex: none; }
+  .inventory h3 { margin: 0 4px 4px; font-size: 11px; }
+  .inventory .items { grid-auto-flow: column; gap: 6px; }
+  .item { flex-direction: column; gap: 0; padding: 2px 8px 6px; text-align: center; font-size: 12px; touch-action: pan-x; }
+  .item canvas { width: 46px !important; height: 46px !important; }
+  .labbar { padding: 10px 12px; gap: 8px; }
+  .labbar h2 { font-size: 18px; }
+  .labbar p { font-size: 14px; }
+  .labbar .tools { justify-content: flex-start; }
+  .labbar button { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+}
+
 /* ---------- Tablet hochkant und Handy ---------- */
 @media (max-width: 860px), (orientation: portrait) {
   .lesson {

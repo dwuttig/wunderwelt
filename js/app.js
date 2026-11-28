@@ -164,6 +164,17 @@
     };
   }
 
+  /* Unterthemen mit lesson.play sind Werkbänke zum Ausprobieren statt Schritten.
+     play(element, { h, speak }) baut die Seite und darf eine Tastenfunktion liefern. */
+  function labPage(section, topic, lesson) {
+    const main = h('main', { class: 'lab' },
+      crumbs([['Start', '#/'], [section.title, `#/${section.id}`], [topic.title, `#/${section.id}/${topic.id}`], [lesson.title]]));
+    ui.append(main);
+    stage.pane = stage.caption = stage.onCalc = null;
+    stage.show(() => {}, lesson.view);
+    return lesson.play(main, { h, speak: speech && speak }) || null;
+  }
+
   /* ---------- Navigation ---------- */
   let keys = null;
   function route() {
@@ -180,13 +191,15 @@
     stage.setTheme((lesson || topic || section || {}).theme);
     document.title = [lesson, topic, section].filter(Boolean).map((x) => x.title).concat('Wunderwelt').join(' – ');
 
-    if (lesson) {
+    if (lesson && lesson.play) {
+      keys = labPage(section, topic, lesson);
+    } else if (lesson) {
       keys = lessonPage(section, topic, lesson, (parseInt(step, 10) || 1) - 1);
     } else if (topic) {
       overview({
         trail: [['Start', '#/'], [section.title, `#/${section.id}`], [topic.title]],
         title: topic.title, subtitle: topic.summary, art: topic.art, view: topic.view,
-        cards: topic.lessons.map((l) => card(`#/${section.id}/${topic.id}/${l.id}`, l, count(l.steps.length, 'Schritt', 'Schritte'))),
+        cards: topic.lessons.map((l) => card(`#/${section.id}/${topic.id}/${l.id}`, l, l.play ? 'Zum Ausprobieren' : count(l.steps.length, 'Schritt', 'Schritte'))),
         empty: 'Hier gibt es bald etwas zu entdecken!',
       });
     } else if (section) {

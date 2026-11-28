@@ -39,7 +39,7 @@ Die Regeln für Stil und Aufbau stehen in `CLAUDE.md`.
 | Biologie | Krankheiten | Viren, Bakterien |
 | Biologie | Pflanzen | Wachsen, Vermehren, Photosynthese |
 | Biologie | Der menschliche Körper | Herz und Blut, Verdauung |
-| Physik | Licht | Farben |
+| Physik | Licht | Farben, Lichtlabor (zum Ausprobieren) |
 | Physik | Strom | Der Stromkreis |
 | Physik | Kräfte | Magnete, Schwerkraft |
 | Chemie | Stoffe | Wasser, Mischen und Trennen |
