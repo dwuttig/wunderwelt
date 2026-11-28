@@ -72,6 +72,15 @@ Drittes Beispiel: Physik › Kräfte › Schwimmlabor (Gegenstände ins Wasserbe
 ziehen, Flüssigkeit am Becken per Ringmenü wählen, Pegel steigt; Rechnung in
 `js/engine/buoyancy.js`, in `tools/check.js` geprüft).
 
+Viertes Beispiel: Physik › Schall › Schall- und Wellenlabor
+(`topics/physik/schall/schalllabor.js`): Schallquelle (Saite, Stimmgabel,
+Lautsprecher) in die Luftkammer ziehen, Schieber für Tonhöhe (Frequenz) und
+Lautstärke (Amplitude), Luftteilchen und Wellenkurve in Zeitlupe, Luft per
+Ringmenü absaugen. Ton über Web Audio (`WW.sound.audio()` in
+`js/engine/sound.js`): erst nach dem Tippen, Lautstärke begrenzt, weiche
+Ein- und Ausblendung, Dauerton schaltet sich nach 20 s aus. Rechnung in
+`tools/check.js` geprüft.
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`) und einen **Rätselmodus**: `js/engine/puzzles.js` hat die Stufen
