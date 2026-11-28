@@ -270,6 +270,20 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 @keyframes ring-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ring.enter .ring-btn { animation: none; } }
 .labbar .status { font-weight: 650; color: var(--amber); }
+.inventory [hidden] { display: none !important; }
+.bench.won { border-color: #7dffa0; box-shadow: 0 0 40px rgba(125, 255, 160, 0.3); }
+/* Rätselbereich im Lichtlabor */
+.labbar .about[hidden] { display: none; }
+.riddle { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.riddle[hidden] { display: none; }
+.riddle .task { flex: 1 1 320px; min-width: 0; }
+.riddle h2 { font-size: 19px; }
+.riddle p { font-size: 16px; line-height: 1.4; }
+.riddle p b { color: var(--amber); }
+.levels { display: flex; gap: 6px; }
+.levels button { min-width: 46px; padding: 6px 12px; }
+.levels button.on { background: color-mix(in srgb, var(--amber) 28%, transparent); border-color: var(--amber); }
+.levels button.done::after { content: " ⭐"; font-size: 13px; }
 .labbar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 18px; }
 .labbar .about { flex: 1 1 320px; }
 .labbar h2 { font-size: 21px; font-weight: 650; line-height: 1.2; }

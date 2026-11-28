@@ -25,7 +25,7 @@
 
   /* ---------- Texte ---------- */
   const INFO = {
-    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Löschen</b>.',
+    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Löschen</b>. Probier auch die <b>Rätsel</b> aus!',
     lampe: 'Die <b>Lampe</b> schickt Licht los. Licht läuft immer <b>geradeaus</b>, bis es auf etwas trifft. Weißes Licht ist eine Mischung aus allen Regenbogenfarben.',
     sammellinse: 'Eine <b>Sammellinse</b> ist in der Mitte dick. Sie lenkt die Strahlen zueinander hin. Wo sie sich treffen, liegt der <b>Brennpunkt</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
     zerstreuungslinse: 'Eine <b>Zerstreuungslinse</b> ist in der Mitte dünn. Sie lenkt die Strahlen <b>auseinander</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
@@ -33,7 +33,15 @@
     hohlspiegel: 'Ein <b>Hohlspiegel</b> ist nach innen gewölbt, wie ein Löffel. Er wirft gerade Strahlen so zurück, dass sie sich im <b>Brennpunkt</b> treffen.',
     prisma: 'Ein <b>Prisma</b> ist ein Glaskörper mit drei Kanten. Im Glas wird Licht langsamer, darum knickt es ab. Man sagt: Es wird <b>gebrochen</b>. Jede Farbe knickt verschieden stark ab, <b>Violett</b> am meisten und <b>Rot</b> am wenigsten. So wird aus weißem Licht ein Regenbogen. Tipp: Probier mal rotes Licht.',
   };
+  const ADJ = { rot: 'rotes', orange: 'oranges', gelb: 'gelbes', gruen: 'grünes', blau: 'blaues', violett: 'violettes' };
+  for (const k of ['weiss', ...WW.optics.TARGET_KEYS]) {
+    INFO['ziel-' + k] = k === 'weiss'
+      ? 'Dieses <b>Ziel</b> nimmt nur <b>weißes</b> Licht auf. Wenn es getroffen ist, leuchtet es und zeigt ein Häkchen. Farbiges Licht zählt nicht.'
+      : `Dieses <b>Ziel</b> nimmt nur <b>${ADJ[k]}</b> Licht auf. Wenn es getroffen ist, leuchtet es und zeigt ein Häkchen. Bei einer anderen Farbe zeigt es ein ✕.`;
+  }
   const NAMES = { leer: 'Lichtlabor', lampe: 'Lampe' };
+  /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
+  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(WW.optics.KINDS).map((k) => k.title));
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
@@ -43,7 +51,7 @@
     if (closed) ctx.closePath();
   }
 
-  function drawObject(ctx, obj, selected) {
+  function drawObject(ctx, obj, selected, status) {
     const { optics } = WW, kind = optics.KINDS[obj.kind], sh = optics.shape(obj.kind);
     ctx.save();
     ctx.translate(obj.x, obj.y);
@@ -73,6 +81,12 @@
       ctx.fillRect(24, -18, 4, 36);
       ctx.fillStyle = '#d6c8ff';
       ctx.beginPath(); ctx.arc(-14, 0, 4, 0, TAU); ctx.fill();
+    } else if (kind.optic === 'target') {
+      const half = (obj.len || 96) / 2, st = status || 'offen', line = () => { ctx.beginPath(); ctx.moveTo(0, -half); ctx.lineTo(0, half); ctx.stroke(); };
+      ctx.strokeStyle = '#120a2a'; ctx.lineWidth = 20; line();
+      ctx.strokeStyle = kind.color; ctx.lineWidth = 13;
+      ctx.globalAlpha = st === 'ok' ? 1 : 0.5; line(); ctx.globalAlpha = 1;
+      if (st === 'ok') { ctx.shadowColor = kind.color; ctx.shadowBlur = 26 * WW.glow.flat; line(); ctx.shadowBlur = 0; }
     } else if (kind.optic === 'glass') {
       path(ctx, sh.outline, true);
       const fill = ctx.createLinearGradient(-60, -80, 60, 80);
@@ -102,7 +116,19 @@
       ctx.stroke();
     }
     ctx.restore();
-    if (selected) {
+    if (kind.optic === 'target') {
+      /* Zeichen in der Mitte, nicht mitgedreht: offen, getroffen oder falsche Farbe */
+      const st = status || 'offen', r = Math.max(8, Math.min(15, (obj.len || 96) * 0.4));
+      ctx.save();
+      ctx.fillStyle = '#1c1040'; ctx.strokeStyle = st === 'falsch' ? '#ff7a7a' : st === 'ok' ? '#7dffa0' : kind.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(obj.x, obj.y, r, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(r * 1.2)}px sans-serif`;
+      if (st === 'offen') { ctx.beginPath(); ctx.arc(obj.x, obj.y, r * 0.3, 0, TAU); ctx.fill(); }
+      else ctx.fillText(st === 'ok' ? '✓' : '✕', obj.x, obj.y + 1);
+      ctx.restore();
+    }
+    if (selected && !obj.locked) {
       ctx.save();
       ctx.strokeStyle = 'rgba(214, 168, 255, 0.85)';
       ctx.lineWidth = 2;
@@ -195,7 +221,14 @@
     const { optics } = WW;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const objects = [];
+    let started = false;
     let lamp = null, selected = null, dirty = true, rays = [], view = [0, 0, 1, 1], scale = 1;
+    /* Rätselmodus: puzzle = { index, def, built } oder null (frei ausprobieren) */
+    let puzzle = null, hintShown = false;
+    const SAVE = 'wunderwelt-lichtlabor-raetsel';
+    const loadSolved = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || []; } catch (e) { return []; } };
+    const solvedIds = new Set(loadSolved());
+    const saveSolved = (id) => { solvedIds.add(id); try { localStorage.setItem(SAVE, JSON.stringify([...solvedIds])); } catch (e) { /* ohne Speicher geht es auch */ } };
 
     const canvas = h('canvas', { class: 'bench-canvas', 'aria-label': 'Werkbank mit Lampe und Lichtstrahl' });
     const ctx = canvas.getContext('2d');
@@ -204,13 +237,15 @@
     /* Inventar */
     const groups = {};
     for (const [id, k] of Object.entries(optics.KINDS)) if (k.group) (groups[k.group] = groups[k.group] || []).push(id);
+    const itemEls = {}, sections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'Ins Bild ziehen oder antippen'),
-      ...Object.entries(groups).map(([title, ids]) => h('section', {},
+      ...Object.entries(groups).map(([title, ids]) => sections.push({ ids, el: h('section', {},
         h('h3', {}, title),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: optics.KINDS[id].title }, icon(id), h('span', {}, optics.KINDS[id].title));
+          itemEls[id] = b;
           b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
             root, button: b, target: bench,
             /* So groß, wie das Teil gleich auf der Werkbank liegt */
@@ -219,20 +254,37 @@
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) drop(id, null); });
           return b;
-        })))));
+        }))) }) && sections[sections.length - 1].el));
 
     /* Leiste unten: was das Teil macht. Die Aktionen sitzen im Ring am Teil. */
     const title = h('h2', {});
     const text = h('p', {});
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent], read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, lamp); select(null); changed(); } }, '↺ Alles Löschen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(puzzle ? [rTitle.textContent, rText.textContent, rStatus.textContent] : [title.textContent, text.textContent], read) }, '🔊 Vorlesen');
+    const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, ...objects.filter((o) => o.locked || (!puzzle && o === lamp))); select(null); changed(); } }, '↺ Alles Löschen');
+    const modeBtn = h('button', { class: 'ghost', onclick: () => (puzzle ? startFree() : startLevel(Math.max(0, WW.puzzles.LEVELS.findIndex((l) => !solvedIds.has(l.id))))) }, '🧩 Rätsel');
+
+    /* Rätsel: Aufgabe, Stand und die Stufen */
+    const rTitle = h('h2', {});
+    const rText = h('p', {});
+    const rStatus = h('p', { class: 'status' });
+    const hintBtn = h('button', { class: 'ghost', onclick: () => { hintShown = true; refresh(); } }, '💡 Tipp');
+    const nextBtn = h('button', { class: 'primary', onclick: () => startLevel(puzzle.index + 1) }, 'Nächstes Rätsel ➜');
+    const levelBtns = WW.puzzles.LEVELS.map((l, i) => h('button', { class: 'ghost', title: l.title, 'aria-label': 'Rätsel ' + (i + 1) + ': ' + l.title, onclick: () => startLevel(i) }, String(i + 1)));
+    const riddle = h('div', { class: 'riddle' },
+      h('div', { class: 'levels', role: 'group', 'aria-label': 'Rätsel wählen' }, ...levelBtns),
+      h('div', { class: 'task' }, rTitle, rText, rStatus),
+      h('div', { class: 'tools' }, hintBtn, nextBtn));
+    riddle.hidden = true;
+    const about = h('div', { class: 'about' }, title, text);
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text),
-      h('div', { class: 'tools' }, read, voice && voice(), clear));
+      riddle,
+      about,
+      h('div', { class: 'tools' }, read, voice && voice(), modeBtn, clear));
     const ring = WW.lab.ring(bench, h);
 
     /* Was man mit dem ausgewählten Teil tun kann */
     function actions(o) {
+      if (o.locked) return [];
       const list = [
         { id: 'links', icon: '⟲', label: 'Nach links drehen', short: 'Links', run: () => turn(-15) },
         { id: 'rechts', icon: '⟳', label: 'Nach rechts drehen', short: 'Rechts', run: () => turn(15) },
@@ -256,11 +308,106 @@
       const name = NAMES[kind] || optics.KINDS[kind].title;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
-      clear.hidden = !!selected || objects.length < 2;
+      const mine = objects.filter((o) => !o.locked && o !== lamp).length;
+      clear.hidden = !!selected || mine < 1;
+      clear.textContent = puzzle ? '↺ Neu starten' : '↺ Alles Löschen';
+      modeBtn.textContent = puzzle ? '🔬 Frei ausprobieren' : '🧩 Rätsel';
+      riddle.hidden = !puzzle;
+      about.hidden = !!puzzle;
+      if (puzzle) {
+        rTitle.textContent = 'Rätsel ' + (puzzle.index + 1) + ': ' + puzzle.def.title;
+        const t = puzzle.def.task + (hintShown ? ' <i>Tipp:</i> ' + puzzle.def.hint : '');
+        if (rText.innerHTML !== t) rText.innerHTML = t;
+        hintBtn.hidden = hintShown;
+        levelBtns.forEach((b, i) => {
+          b.classList.toggle('on', i === puzzle.index);
+          b.classList.toggle('done', solvedIds.has(WW.puzzles.LEVELS[i].id));
+        });
+      }
+      bench.classList.toggle('won', !!puzzle && !!puzzle.won);
+      updateInventory();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Teile, mit Rest-Anzahl */
+    function updateInventory() {
+      for (const { ids, el } of sections) {
+        let any = false;
+        for (const id of ids) {
+          const b = itemEls[id], limit = puzzle ? puzzle.def.allowed[id] || 0 : null;
+          const left = limit === null ? 1 : limit - objects.filter((o) => !o.locked && o.kind === id).length;
+          b.hidden = limit === 0;
+          b.disabled = left <= 0;
+          const label = optics.KINDS[id].title + (limit ? ' ×' + Math.max(0, left) : '');
+          if (b.lastChild.textContent !== label) b.lastChild.textContent = label;
+          if (limit !== 0) any = true;
+        }
+        el.hidden = !any;
+      }
+    }
+
+    /* Die Leiste unten bekommt die Höhe ihres längsten Textes. Sonst wächst und schrumpft
+       die Werkbank bei jedem Antippen, und die festen Rätsel-Ziele würden verrutschen. */
+    function fitBar() {
+      bar.style.minHeight = '';
+      const keep = [title.textContent, text.innerHTML, rText.innerHTML, rStatus.innerHTML];
+      let max = 0;
+      const tall = () => { max = Math.max(max, bar.offsetHeight); };
+      if (!puzzle) for (const k of Object.keys(INFO)) { title.textContent = NAMES[k] || optics.KINDS[k].title; text.innerHTML = INFO[k]; tall(); }
+      if (puzzle) {
+        rStatus.innerHTML = 'Getroffen: <b>3</b> von <b>6</b>. Ein Ziel bekommt noch die <b>falsche Farbe</b>.';
+        for (const l of WW.puzzles.LEVELS) { rText.innerHTML = l.task + ' <i>Tipp:</i> ' + l.hint; tall(); }
+      }
+      [title.textContent, text.innerHTML, rText.innerHTML, rStatus.innerHTML] = keep;
+      bar.style.minHeight = max + 'px';
+    }
+    function measureView() {
+      const r = canvas.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return false;
+      scale = Math.min(1, r.width / 700, r.height / 480);
+      view = [0, 0, r.width / scale, r.height / scale];
+      return true;
+    }
+    let fitted = '';
+    window.addEventListener('resize', () => { fitted = ''; });
+
+    function startFree() {
+      puzzle = null; hintShown = false;
+      refresh(); fitBar(); measureView();
+      lamp = { kind: 'lampe', x: 70, y: view[3] / 2, angle: 0, light: 'weiss', bundle: false };
+      objects.splice(0, objects.length, lamp);
+      select(null); changed();
+    }
+    function startLevel(i) {
+      const def = WW.puzzles.LEVELS[i];
+      if (!def) return;
+      puzzle = { index: i, def, built: null, won: false, last: i === WW.puzzles.LEVELS.length - 1 };
+      hintShown = false;
+      refresh(); fitBar(); measureView();
+      const built = puzzle.built = WW.puzzles.build(def, view[2], view[3]);
+      lamp = built.lamp;
+      objects.splice(0, objects.length, lamp, ...built.targets);
+      select(null); changed();
+    }
+    /* Prüft nach jeder Änderung, wie viele Ziele getroffen sind */
+    function judge() {
+      if (!puzzle) return;
+      const t = puzzle.built.targets, st = (x) => rays.targets.get(x);
+      const ok = t.filter((x) => st(x) === 'ok').length, wrong = t.filter((x) => st(x) === 'falsch').length;
+      puzzle.won = ok === t.length;
+      let msg;
+      if (puzzle.won) {
+        if (!solvedIds.has(puzzle.def.id)) saveSolved(puzzle.def.id);
+        msg = puzzle.last ? '🏆 Super! Du hast <b>alle Rätsel</b> gelöst!' : '⭐ Geschafft! Jedes Ziel bekommt sein Licht.';
+      } else {
+        msg = `Getroffen: <b>${ok}</b> von <b>${t.length}</b>.` + (wrong ? ' Ein Ziel bekommt noch die <b>falsche Farbe</b>.' : '');
+      }
+      if (rStatus.innerHTML !== msg) rStatus.innerHTML = msg;
+      nextBtn.hidden = !puzzle.won || puzzle.last;
+      bench.classList.toggle('won', puzzle.won);
+      levelBtns[puzzle.index].classList.toggle('done', solvedIds.has(puzzle.def.id));
     }
     function select(o) { selected = o; refresh(); }
-    function turn(deg) { if (!selected) return; selected.angle += (deg * Math.PI) / 180; changed(); }
-    function take(o) { objects.splice(objects.indexOf(o), 1); if (selected === o) select(null); changed(); }
+    function turn(deg) { if (!selected || selected.locked) return; selected.angle += (deg * Math.PI) / 180; changed(); }
+    function take(o) { if (o.locked) return; objects.splice(objects.indexOf(o), 1); if (selected === o) select(null); changed(); }
     const keep = (o) => {
       o.x = WW.clamp(o.x, 30, view[2] - 30);
       o.y = WW.clamp(o.y, 30, view[3] - 30);
@@ -268,9 +415,16 @@
 
     /* Neues Teil auf die Werkbank legen. Ohne Ort: in den Strahl vor die Lampe. */
     function drop(kind, at) {
+      if (puzzle && objects.filter((x) => !x.locked && x.kind === kind).length >= (puzzle.def.allowed[kind] || 0)) return;
       const o = { kind, x: 0, y: 0, angle: kind === 'prisma' ? 0.3 : 0 };
       if (at) [o.x, o.y] = at;
-      else {
+      else if (puzzle) {
+        /* Im Rätsel nicht gleich in den Strahl, sondern an den Rand: Das Kind muss selbst zielen */
+        const spots = [];
+        for (let y = view[3] - 90; y > 60; y -= 120) for (let x = view[2] - 110; x > 120; x -= 130) spots.push([x, y]);
+        const free = ([x, y]) => objects.every((b) => Math.hypot(b.x - x, b.y - y) > 110);
+        [o.x, o.y] = spots.find(free) || [view[2] - 110, view[3] - 90];
+      } else {
         /* Erster freier Platz im Strahl, sonst irgendwo frei auf der Werkbank */
         const d = optics.rot([1, 0], lamp.angle);
         const spots = [];
@@ -295,7 +449,7 @@
     let drag = null;
     canvas.addEventListener('pointerdown', (e) => {
       const p = toWorld(e);
-      if (selected) {
+      if (selected && !selected.locked) {
         const [hx, hy] = handlePos(selected);
         if (Math.hypot(p[0] - hx, p[1] - hy) < 24) {
           drag = { mode: 'turn', obj: selected, id: e.pointerId };
@@ -305,7 +459,7 @@
       }
       const o = [...objects].reverse().find((x) => hits(x, p));
       select(o || null);
-      if (o) {
+      if (o && !o.locked) {
         drag = { mode: 'move', obj: o, id: e.pointerId, dx: o.x - p[0], dy: o.y - p[1] };
         canvas.setPointerCapture(e.pointerId);
       }
@@ -322,20 +476,20 @@
         o.x = p[0] + drag.dx;
         o.y = p[1] + drag.dy;
         keep(o);
-        inventory.classList.toggle('target', o !== lamp && over(inventory, e));
+        inventory.classList.toggle('target', over(inventory, e));
       }
       dirty = true;
     });
     const release = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      if (drag.mode === 'move' && drag.obj !== lamp && over(inventory, e)) take(drag.obj);
+      if (drag.mode === 'move' && over(inventory, e)) take(drag.obj);
       inventory.classList.remove('target');
       drag = null;
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('wheel', (e) => {
-      if (!selected) return;
+      if (!selected || selected.locked) return;
       e.preventDefault();
       selected.angle += Math.sign(e.deltaY) * (Math.PI / 72);
       dirty = true;
@@ -347,15 +501,14 @@
       if (r.width < 2 || r.height < 2) return false;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(r.width * ratio), hh = Math.round(r.height * ratio);
+      const key = Math.round(r.width) + 'x' + Math.round(window.innerHeight);
+      if (fitted !== key && started) { fitted = key; fitBar(); }
       if (canvas.width !== w || canvas.height !== hh) {
         canvas.width = w; canvas.height = hh;
         scale = Math.min(1, r.width / 700, r.height / 480);
         view = [0, 0, r.width / scale, r.height / scale];
-        if (!lamp) {
-          lamp = { kind: 'lampe', x: 70, y: view[3] / 2, angle: 0, light: 'weiss', bundle: false };
-          objects.push(lamp);
-          refresh();
-        }
+        started = true;
+        if (!lamp) startFree();
         objects.forEach(keep);
         dirty = true;
       }
@@ -370,17 +523,17 @@
       time += Math.min(0.1, (now - last) / 1000);
       last = now;
       if (!resize()) return;
-      if (dirty) { rays = optics.trace(objects, view); dirty = false; }
+      if (dirty) { rays = optics.trace(objects, view); dirty = false; judge(); }
       ctx.clearRect(0, 0, view[2], view[3]);
       /* Punkteraster */
       ctx.fillStyle = 'rgba(214, 190, 255, 0.16)';
       for (let x = 25; x < view[2]; x += 50) for (let y = 25; y < view[3]; y += 50) ctx.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
       objects.forEach((o) => o !== lamp && optics.KINDS[o.kind].optic === 'glass' && drawObject(ctx, o, false));
       drawRays(ctx, rays, time, calm);
-      objects.forEach((o) => (o === lamp || optics.KINDS[o.kind].optic !== 'glass') && drawObject(ctx, o, false));
-      if (selected) drawObject(ctx, selected, true);
+      objects.forEach((o) => (o === lamp || optics.KINDS[o.kind].optic !== 'glass') && drawObject(ctx, o, false, rays.targets && rays.targets.get(o)));
+      if (selected) drawObject(ctx, selected, true, rays.targets && rays.targets.get(selected));
       /* Ring am Teil, außer während man es zieht oder dreht */
-      if (selected && !drag) ring.show(actions(selected), selected.x * scale, selected.y * scale, (HANDLE + 13) * scale + 40);
+      if (selected && !drag && !selected.locked) ring.show(actions(selected), selected.x * scale, selected.y * scale, (HANDLE + 13) * scale + 40);
       else ring.hide();
     }
     refresh();

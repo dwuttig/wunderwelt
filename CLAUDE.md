@@ -68,6 +68,14 @@ Drittes Beispiel: Physik › Kräfte › Schwimmlabor (Gegenstände ins Wasserbe
 ziehen, Flüssigkeit am Becken per Ringmenü wählen, Pegel steigt; Rechnung in
 `js/engine/buoyancy.js`, in `tools/check.js` geprüft).
 
+Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
+sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
+oder `falsch`) und einen **Rätselmodus**: `js/engine/puzzles.js` hat die Stufen
+(`LEVELS`). Ziele und Lampe sind fest (`locked`); die Ziele werden aus einer
+Musterlösung berechnet, damit sie immer erreichbar sind. `tools/check.js` prüft
+jede Stufe (Lösung löst, leere Werkbank nicht, 8 Punkte Spielraum). Neue Stufe:
+Eintrag in `LEVELS` mit `allowed`, `make(W, H)`.
+
 Alle Werkbänke teilen `js/lab.js`: `WW.lab.ring(host, h)` zeigt die Aktionen
 des ausgewählten Teils als **Ringmenü** direkt am Teil (keine Aktionsleiste;
 `ring.show(aktionen, x, y, abstand)` je Bild, Aktion = `{ id, icon, label,
@@ -81,6 +89,12 @@ und bereitet den Text fürs Ohr auf (`WW.speech.spoken`: Rechenzeichen,
 Uhrzeiten, Brüche, Formeln wie CO₂, Einheiten, Abkürzungen). Neue Schreibweisen
 in Texten dort ergänzen und in `tools/check.js` einen Beispielsatz dazuschreiben.
 Über 🗣️ neben „Vorlesen“ wählt man Stimme und Tempo (gemerkt im Browser).
+
+Vorab aufgenommene Stimme: `audio/<schlüssel>.mp3` je Satz (Piper, freie
+Offline-KI-Stimme „Thorsten“), Liste in `audio/index.js`. Gibt es zu einem Satz
+keine Aufnahme, spricht die Gerätestimme. **Nach Textänderungen** neu aufnehmen:
+`python3 tools/vorlesen.py` (Anleitung oben in der Datei). Feste Sätze einer
+Werkbank mit `WW.speech.known(...)` anmelden, damit sie mit aufgenommen werden.
 
 ## Welten (Stil je Fachgebiet bzw. Thema)
 

@@ -16,8 +16,9 @@
   const WHITE = '#fff6e6';
 
   /* Brechzahlen. Beim Prisma ist der Unterschied der Farben stark vergrößert,
-     damit man den Fächer auf der kleinen Werkbank gut sieht. */
-  const glassPrism = (k) => 1.5 + 0.12 * k;
+     damit man den Fächer auf der kleinen Werkbank gut sieht und jede Farbe
+     ihr eigenes Ziel treffen kann. */
+  const glassPrism = (k) => 1.5 + 0.2 * k;
   const glassLens = (k) => 1.5 + 0.012 * k;
 
   const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
@@ -94,17 +95,29 @@
     },
     prisma: { title: 'Prisma', group: 'Prismen', optic: 'glass', n: glassPrism, dispersive: true, shape: () => triangle(150) },
   };
+
+  /* Ziele: eine Platte, die nur weißes Licht oder genau eine Regenbogenfarbe
+     annimmt. Das Licht endet dort. len ist die Länge der Platte (Standard 96). */
+  const TARGET_KEYS = ['rot', 'orange', 'gelb', 'gruen', 'blau', 'violett'];
+  const targetShape = (len) => ({ parts: [seg([0, -len / 2], [0, len / 2])], outline: [[0, -len / 2], [0, len / 2]], closed: false });
+  KINDS['ziel-weiss'] = { title: 'Ziel Weiß', group: 'Ziele', optic: 'target', want: 'weiss', color: WHITE, shape: () => targetShape(96) };
+  SPECTRUM.forEach((c, i) => {
+    KINDS['ziel-' + TARGET_KEYS[i]] = { title: 'Ziel ' + c.name, group: 'Ziele', optic: 'target', want: TARGET_KEYS[i], color: c.color, shape: () => targetShape(96) };
+  });
+
   const shapes = {};
   const shape = (kind) => shapes[kind] || (shapes[kind] = KINDS[kind].shape());
+  /* Form eines Gegenstands; Ziele können eine eigene Länge haben */
+  const shapeOf = (obj) => (KINDS[obj.kind].optic === 'target' && obj.len ? (shapes['len' + obj.len] = shapes['len' + obj.len] || targetShape(obj.len)) : shape(obj.kind));
 
   /* Lokale Teile eines Gegenstands in Werkbank-Koordinaten */
   function place(obj) {
     const o = [obj.x, obj.y], a = obj.angle || 0, kind = KINDS[obj.kind];
-    return shape(obj.kind).parts.map((p) => p.type === 'seg'
+    return shapeOf(obj).parts.map((p) => p.type === 'seg'
       ? { ...p, a: add(o, rot(p.a, a)), b: add(o, rot(p.b, a)), n: rot(p.n, a), obj, kind }
       : { ...p, c: add(o, rot(p.c, a)), mid: p.mid + a, obj, kind });
   }
-  const outline = (obj) => shape(obj.kind).outline.map((p) => add([obj.x, obj.y], rot(p, obj.angle || 0)));
+  const outline = (obj) => shapeOf(obj).outline.map((p) => add([obj.x, obj.y], rot(p, obj.angle || 0)));
 
   /* ---------- Schnittpunkte ---------- */
   function hit(o, d, p) {
@@ -169,6 +182,9 @@
     const parts = objects.flatMap(place);
     const queue = objects.filter((o) => o.kind === 'lampe').flatMap(emit);
     const out = [];
+    /* Ziele: offen, ok (richtiges Licht getroffen) oder falsch (anderes Licht) */
+    const targets = new Map(objects.filter((o) => KINDS[o.kind].optic === 'target').map((o) => [o, 'offen']));
+    out.targets = targets;
     while (queue.length && out.length < MAX_SEGMENTS) {
       const ray = queue.shift();
       let best = null;
@@ -181,6 +197,12 @@
       out.push({ a: ray.o, b: end, color: ray.color, white: ray.k === null, dist: ray.dist });
       if (!best || ray.depth >= MAX_DEPTH) continue;
       const { p, n } = best, kind = p.kind;
+      if (kind.optic === 'target') {
+        const right = kind.want === 'weiss' ? ray.k === null : ray.k !== null && Math.abs(ray.k - SPECTRUM[TARGET_KEYS.indexOf(kind.want)].k) < 1e-6;
+        if (right) targets.set(p.obj, 'ok');
+        else if (targets.get(p.obj) === 'offen') targets.set(p.obj, 'falsch');
+        continue;
+      }
       const next = (d, k = ray.k, color = ray.color) => queue.push({
         o: add(end, mul(d, EPS * 2)), d, k, color, dist: ray.dist + t, depth: ray.depth + 1,
       });
@@ -197,5 +219,5 @@
     return out;
   }
 
-  WW.optics = { KINDS, LIGHTS, SPECTRUM, WHITE, trace, outline, place, shape, rot };
+  WW.optics = { KINDS, LIGHTS, SPECTRUM, TARGET_KEYS, WHITE, trace, outline, place, shape, shapeOf, rot };
 })(window.WW);
