@@ -300,6 +300,85 @@ if (WW.buoyancy) {
   expect('Apfel taucht in Öl tiefer ein als in Wasser', r.under > w.under + 0.05 && r.under < 1);
 }
 
+/* Schwerkraftlabor: Fallen, Rollen, Rutschen, Pendel; Erde und Mond */
+if (WW.motion) {
+  const M = WW.motion, expect = (name, ok) => { if (!ok) problems.push('Schwerkraftlabor: ' + name); };
+  const mk = (planet, angle = 25, surface = 'holz') => ({ planet, floorY: 600, width: 900, ramp: { foot: [400, 600], len: 330, angle, surface } });
+  const fall = (planet, kind, mass = 'mittel', h = 300) => {
+    const w = mk(planet), o = M.newThing(kind, 700, 600 - M.radius({ kind, mass }) - h, mass);
+    let t = 0;
+    while (!o.contact && t < 20) { M.step(w, [o], 1 / 240, null); t += 1 / 240; }
+    return t;
+  };
+  const exact = Math.sqrt(2 * 300 / M.gpx('mond'));
+  expect('Fallzeit auf dem Mond stimmt mit t = √(2h/g)', Math.abs(fall('mond', 'stahl') - exact) / exact < 0.03);
+  expect('Auf dem Mond fallen Feder und Kugel gleich schnell', Math.abs(fall('mond', 'feder') - fall('mond', 'stahl')) < 0.05);
+  expect('Auf der Erde fällt die Feder viel langsamer', fall('erde', 'feder') > fall('erde', 'stahl') * 2.5);
+  expect('Auf dem Mond dauert der Fall länger', fall('mond', 'stahl') > fall('erde', 'stahl') * 2.2);
+  expect('In Luft fällt eine schwere Kugel etwas schneller als eine leichte', fall('erde', 'tischtennis', 'schwer') < fall('erde', 'tischtennis', 'leicht'));
+  /* Auf die Rampe legen und rollen/rutschen lassen */
+  const ride = (kind, angle, surface, mass = 'mittel', planet = 'erde', secs = 1.2) => {
+    const w = mk(planet, angle, surface), G = M.rampGeom(w.ramp), r = M.radius({ kind, mass });
+    const o = M.newThing(kind, G.T[0] + G.d[0] * 40 + G.n[0] * (r + 1), G.T[1] + G.d[1] * 40 + G.n[1] * (r + 1), mass);
+    const x0 = [o.x, o.y];
+    for (let i = 0; i < 240 * secs; i++) M.step(w, [o], 1 / 240, null);
+    return { o, dist: Math.hypot(o.x - x0[0], o.y - x0[1]), v: Math.hypot(o.vx, o.vy) };
+  };
+  const g = M.gpx('erde'), sin25 = Math.sin(25 * Math.PI / 180);
+  let r = ride('stahl', 25, 'holz', 'mittel', 'erde', 0.8);
+  expect('Kugel rollt mit 5/7 · g · sin(Winkel)', Math.abs(r.v - (5 / 7) * g * sin25 * 0.8) / ((5 / 7) * g * sin25 * 0.8) < 0.06 && !r.o.slip);
+  r = ride('stahl', 25, 'eis', 'mittel', 'erde', 0.8);
+  const ice = g * (sin25 - 0.03 * Math.cos(25 * Math.PI / 180)) * 0.8;
+  expect('Auf Eis rutscht die Kugel fast ohne Reibung und dreht sich kaum', Math.abs(r.v - ice) / ice < 0.05 && Math.abs(r.o.w * 20) < r.v * 0.3 && r.o.slip);
+  expect('Rollen und Rutschen: schwere und leichte Kugel gleich schnell', Math.abs(ride('stahl', 25, 'holz', 'schwer').dist - ride('stahl', 25, 'holz', 'leicht').dist) < 3);
+  r = ride('klotz', 10, 'holz', 'mittel', 'erde', 2);
+  expect('Klotz bleibt bei flacher Rampe aus Holz liegen', r.dist < 2 && r.o.still);
+  r = ride('klotz', 40, 'holz', 'mittel', 'erde', 1);
+  expect('Klotz rutscht bei steiler Rampe aus Holz', r.dist > 100);
+  r = ride('klotz', 30, 'gummi', 'mittel', 'erde', 2);
+  expect('Auf Gummi bleibt der Klotz bei 30° liegen', r.dist < 6 && r.v === 0);
+  r = ride('klotz', 30, 'eis', 'schwer', 'erde', 2);
+  expect('Auf Eis rutscht der Klotz immer', r.dist > 200);
+  r = ride('stahl', 25, 'holz', 'mittel', 'mond', 0.8);
+  expect('Auf dem Mond rollt die Kugel langsamer', r.v < ride('stahl', 25, 'holz', 'mittel', 'erde', 0.8).v / 4);
+  /* Rollt die Kugel unten auf den Boden, bleibt sie dran und fällt nicht durch */
+  {
+    const w = mk('erde'), G = M.rampGeom(w.ramp), r2 = M.radius({ kind: 'gummi', mass: 'mittel' });
+    const o = M.newThing('stahl', G.T[0] + 30, G.T[1] - 25, 'mittel'); let low = 0;
+    for (let i = 0; i < 240 * 20; i++) { M.step(w, [o], 1 / 240, null); low = Math.max(low, o.y + M.radius(o) - 600); }
+    expect('Kugel bleibt über dem Boden und kommt zur Ruhe', low < 0.5 && o.still && Number.isFinite(o.x) && r2 > 0);
+  }
+  /* Gummiball springt, aber immer niedriger */
+  {
+    const w = mk('erde'), o = M.newThing('gummi', 700, 100, 'mittel'); let bounces = 0, top = [], was = false, minY = 1e9;
+    for (let i = 0; i < 240 * 6; i++) {
+      M.step(w, [o], 1 / 240, null);
+      if (o.contact && !was) { bounces++; if (bounces > 1) top.push(minY); minY = 1e9; }
+      was = !!o.contact; minY = Math.min(minY, o.y);
+    }
+    expect('Gummiball springt mehrmals, jedes Mal niedriger', bounces >= 4 && top.every((v, i) => !i || v > top[i - 1]));
+  }
+  /* Pendel: T = 2π √(L/g), unabhängig von der Masse, auf dem Mond viel langsamer */
+  const swing = (planet, len, mass, secs = 30) => {
+    const w = mk(planet), p = M.newPendulum([450, 40]);
+    p.len = len; p.mass = mass; p.phi = 0.15;
+    for (let i = 0; i < 240 * secs; i++) M.stepPendulum(w, p, 1 / 240, false);
+    return p.period;
+  };
+  const T = (len, planet) => M.pendulumPeriod(len, M.gpx(planet));
+  expect('Pendel: Schwingzeit stimmt (Erde, 240)', Math.abs(swing('erde', 240, 'mittel') - T(240, 'erde')) / T(240, 'erde') < 0.02);
+  expect('Pendel: Schwingzeit stimmt (Erde, 120)', Math.abs(swing('erde', 120, 'mittel') - T(120, 'erde')) / T(120, 'erde') < 0.02);
+  expect('Pendel: Masse ändert die Schwingzeit nicht', Math.abs(swing('erde', 240, 'leicht') - swing('erde', 240, 'schwer')) < 0.03);
+  expect('Pendel: kurzer Faden schwingt schneller', swing('erde', 120, 'mittel') < swing('erde', 240, 'mittel') * 0.8);
+  expect('Pendel: auf dem Mond √6-mal langsamer', Math.abs(swing('mond', 240, 'mittel', 60) / swing('erde', 240, 'mittel') - Math.sqrt(9.81 / 1.62)) < 0.08);
+  {
+    const w = mk('erde'), a = M.newPendulum([450, 40]), b = M.newPendulum([450, 40]);
+    a.mass = 'leicht'; b.mass = 'schwer'; a.phi = b.phi = 0.5;
+    for (let i = 0; i < 240 * 20; i++) { M.stepPendulum(w, a, 1 / 240, false); M.stepPendulum(w, b, 1 / 240, false); }
+    expect('Pendel: in Luft schwingt das schwere länger', Math.abs(b.phi) + Math.abs(b.w) > 0 && Math.hypot(b.phi, b.w / 2) > Math.hypot(a.phi, a.w / 2));
+  }
+}
+
 /* Schall- und Wellenlabor: Tonhöhe, Wellenlänge, Welle braucht Luft */
 if (WW.sound) {
   const K = WW.sound, expect = (name, ok) => { if (!ok) problems.push('Schalllabor: ' + name); };
