@@ -367,7 +367,8 @@
       return true;
     }
     let fitted = '';
-    window.addEventListener('resize', () => { fitted = ''; });
+    const onResize = () => { fitted = ''; };
+    window.addEventListener('resize', onResize);
 
     function startFree() {
       puzzle = null; hintShown = false;
@@ -518,7 +519,7 @@
 
     let time = 0, last = performance.now();
     function frame(now) {
-      if (!canvas.isConnected) return;
+      if (!canvas.isConnected) { window.removeEventListener('resize', onResize); return; }
       requestAnimationFrame(frame);
       time += Math.min(0.1, (now - last) / 1000);
       last = now;
