@@ -445,6 +445,19 @@ if (WW.sound) {
   expect('Regler im sicheren Bereich', K.FMIN >= 100 && K.FMAX <= 1000 && K.MASTER <= 0.2);
 }
 
+/* Vorlesen: Zu jedem Satz muss es eine aktuelle Aufnahme geben (python3 tools/vorlesen.py) */
+if (!only.length) {
+  try {
+    const wanted = JSON.parse(require('child_process').execFileSync('node', [path.join(__dirname, 'vorlesen-texte.js')], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+    const listed = new Set([...fs.readFileSync(path.join(root, 'audio/index.js'), 'utf8').matchAll(/'([0-9a-f]{8})': 1/g)].map((m) => m[1]));
+    const onDisk = new Set(fs.existsSync(path.join(root, 'audio')) ? fs.readdirSync(path.join(root, 'audio')).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)) : []);
+    const missing = Object.keys(wanted).filter((k) => !listed.has(k) || !onDisk.has(k));
+    const stale = [...onDisk].filter((k) => !wanted[k]);
+    if (missing.length) problems.push(`Vorlesen: ${missing.length} Sätze ohne Audiodatei, z. B. „${wanted[missing[0]]}“. Bitte  python3 tools/vorlesen.py  ausführen und audio/ mit committen.`);
+    if (stale.length) problems.push(`Vorlesen: ${stale.length} Audiodateien gehören zu Sätzen, die es nicht mehr gibt. Bitte  python3 tools/vorlesen.py  ausführen.`);
+  } catch (e) { problems.push('Vorlesen: Audio-Prüfung fehlgeschlagen: ' + e.message.split('\n')[0]); }
+}
+
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
 console.log('Alles in Ordnung.');
