@@ -42,7 +42,7 @@ Die Regeln für Stil und Aufbau stehen in `CLAUDE.md`.
 | Physik | Licht | Farben, Lichtlabor (zum Ausprobieren) |
 | Physik | Strom | Der Stromkreis |
 | Physik | Kräfte | Magnete, Schwerkraft |
-| Chemie | Stoffe | Wasser, Mischen und Trennen |
+| Chemie | Stoffe | Wasser, Mischen und Trennen, Mischlabor (zum Ausprobieren) |
 | Chemie | Luft | Luft |
 | Mathematik | Zahlen | Positive und negative Zahlen |
 | Mathematik | Rechnen | Addition, Subtraktion, Multiplikation, Division |
