@@ -379,6 +379,22 @@ if (WW.motion) {
   }
 }
 
+/* Schall- und Wellenlabor: Tonhöhe, Wellenlänge, Welle braucht Luft */
+if (WW.sound) {
+  const K = WW.sound, expect = (name, ok) => { if (!ok) problems.push('Schalllabor: ' + name); };
+  expect('Saite: 40 cm geben 440 Hz, kürzer ist höher', Math.abs(K.stringFreq(40) - 440) < 0.01 && K.stringFreq(20) > K.stringFreq(40));
+  expect('Wellenlänge von 440 Hz ist etwa 78 cm', Math.abs(K.wavelength(440) - 0.78) < 0.01);
+  expect('Höherer Ton hat kürzere Welle', K.wavelength(880) < K.wavelength(440) && K.lambdaPx(880) < K.lambdaPx(440));
+  expect('Ton a und c', K.note(440).name === 'A' && K.note(261.6).name === 'C' && K.note(880).name === 'A');
+  expect('Gabeln: tief < mittel < hoch', K.FORKS.tief < K.FORKS.mittel && K.FORKS.mittel < K.FORKS.hoch);
+  expect('Zupfen klingt ab, Lautsprecher bleibt', K.swing('saite', 0.5) > K.swing('saite', 4) && K.swing('lautsprecher', 5) === 1 && K.swing('saite', -1) === 0);
+  const wave = (air, amp) => Math.max(...Array.from({ length: 200 }, (_, i) => Math.abs(K.particle(100, 5 + i * 0.01, amp, 100, 90, air))));
+  expect('Welle: lauter = größerer Ausschlag', wave(1, 1) > 1.9 * wave(1, 0.5) - 1e-9);
+  expect('Ohne Luft kommt nichts an', wave(K.AIR.leer, 1) === 0 && wave(K.AIR.halb, 1) < wave(K.AIR.voll, 1));
+  expect('Welle braucht Zeit zum Ziel', K.particle(900, 5, 1, 100, 90, 1) === 0 && K.particle(900, 11, 1, 100, 90, 1) !== 0);
+  expect('Regler im sicheren Bereich', K.FMIN >= 100 && K.FMAX <= 1000 && K.MASTER <= 0.2);
+}
+
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
 console.log('Alles in Ordnung.');

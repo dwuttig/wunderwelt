@@ -72,11 +72,20 @@ Drittes Beispiel: Physik › Kräfte › Schwimmlabor (Gegenstände ins Wasserbe
 ziehen, Flüssigkeit am Becken per Ringmenü wählen, Pegel steigt; Rechnung in
 `js/engine/buoyancy.js`, in `tools/check.js` geprüft).
 
-Viertes Beispiel: Physik › Kräfte › Schwerkraftlabor (`topics/physik/kraefte/schwerkraftlabor.js`):
+Sechstes Beispiel: Physik › Kräfte › Schwerkraftlabor (`topics/physik/kraefte/schwerkraftlabor.js`):
 Kugeln, Klotz und Feder fallen, rollen die Rampe hinunter (Neigung und Reibung per
 Ringmenü an der Rampe) oder hängen als Pendel (Masse, Länge); Boden antippen wählt
 Erde oder Mond (Schwerkraft, Luft). Rechnung in `js/engine/motion.js`, in
 `tools/check.js` geprüft (Fallzeit, 5/7-Rollen, Haften, Pendelzeit, Mond √6).
+
+Viertes Beispiel: Physik › Schall › Schall- und Wellenlabor
+(`topics/physik/schall/schalllabor.js`): Schallquelle (Saite, Stimmgabel,
+Lautsprecher) in die Luftkammer ziehen, Schieber für Tonhöhe (Frequenz) und
+Lautstärke (Amplitude), Luftteilchen und Wellenkurve in Zeitlupe, Luft per
+Ringmenü absaugen. Ton über Web Audio (`WW.sound.audio()` in
+`js/engine/sound.js`): erst nach dem Tippen, Lautstärke begrenzt, weiche
+Ein- und Ausblendung, Dauerton schaltet sich nach 20 s aus. Rechnung in
+`tools/check.js` geprüft.
 
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
