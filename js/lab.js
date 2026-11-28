@@ -91,10 +91,6 @@
           at = where;
           layout(actions.length, x, y, r, w, hh, size, first).forEach(([px, py], i) => {
             buttons[i].style.transform = `translate(${px - size / 2}px, ${py - size / 2}px)`;
-            /* Von hier aus fliegt der Knopf beim Erscheinen auf seinen Platz: aus der Mitte des Teils */
-            buttons[i].style.setProperty('--fx', `${x - px}px`);
-            buttons[i].style.setProperty('--fy', `${y - py}px`);
-            buttons[i].style.setProperty('--i', i);
           });
         }
         el.hidden = !actions.length;
