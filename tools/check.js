@@ -543,6 +543,28 @@ if (WW.sound) {
   expect('Regler im sicheren Bereich', K.FMIN >= 100 && K.FMAX <= 1000 && K.MASTER <= 0.2);
 }
 
+/* Schall- und Wellenlabor-Rätsel: Musterlösung löst, leere Kammer und Fehlversuche nicht */
+if (WW.sound && WW.sound.LEVELS) {
+  const K = WW.sound, expect = (name, ok) => { if (!ok) problems.push('Schalllabor-Rätsel: ' + name); };
+  expect('mindestens 4 Stufen', K.LEVELS.length >= 4);
+  expect('Stufen-IDs sind einmalig', new Set(K.LEVELS.map((l) => l.id)).size === K.LEVELS.length);
+  for (const def of K.LEVELS) {
+    const name = def.id;
+    expect(name + ': id, title, task, hint, allowed, win', def.id && def.title && def.task && def.hint && def.win && def.allowed && typeof def.allowed === 'object');
+    expect(name + ': Texte sind Deutsch und ohne Rest', [def.title, def.task, def.hint, def.win, ...(def.texts || [])].every((t) => t && !/undefined|\[object/.test(t)));
+    expect(name + ': leere Kammer löst es nicht', !def.check({ src: null, air: 'voll' }).done);
+    const sol = def.solve();
+    expect(name + ': Musterlösung löst es', def.check(sol).done === true);
+    expect(name + ': Lösung nutzt eine erlaubte Quelle', (def.allowed[sol.src.kind] || 0) >= 1);
+    for (const kind of Object.keys(def.allowed)) expect(name + ': frisch eingesetzte Quelle (' + kind + ') löst es nicht', !def.check({ src: { kind, freq: 440, amp: 0.6, on: false, struck: false }, air: 'voll' }).done);
+    def.wrong().forEach((w, i) => expect(name + ': Fehlversuch ' + (i + 1) + ' löst es nicht', !def.check(w).done));
+    for (const st of [{ src: null, air: 'voll' }, sol, ...def.wrong()]) {
+      const s = def.check(st).status;
+      expect(name + ': Statustext steht in texts', s === undefined || s === '' || (def.texts || []).includes(s));
+    }
+  }
+}
+
 /* Vorlesen: Zu jedem Satz muss es eine aktuelle Aufnahme geben (python3 tools/vorlesen.py) */
 if (!only.length) {
   try {
