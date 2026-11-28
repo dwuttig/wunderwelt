@@ -50,6 +50,13 @@ Ein Schritt ist `{ title, text, fact, scene, view }`.
 - Farbiges Licht ohne Schattierung: `mat({ flat: true })`; additiv gemischte
   oder sehr helle Farben bleichen durch das Glühen aus.
 
+Statt Schritten kann ein Unterthema eine **Werkbank zum Ausprobieren** sein:
+`play(element, { h, speak })` im `addLesson` baut die Seite selbst (ohne
+`steps`) und darf eine Tastenfunktion `(key) => …` zurückgeben. Beispiel:
+Physik › Licht › Lichtlabor (`topics/physik/licht/lichtlabor.js`) mit der
+2D-Strahlenrechnung in `js/engine/optics.js`. `tools/check.js` prüft dort
+Spiegel, Linsen und Prisma mit festen Beispielen.
+
 ## Welten (Stil je Fachgebiet bzw. Thema)
 
 | Welt | Hintergrund | benutzt von |

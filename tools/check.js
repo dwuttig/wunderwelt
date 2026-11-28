@@ -67,7 +67,8 @@ for (const s of WW.sections) {
     run(`${s.id}/${t.id} Kachel`, t.art, t.theme);
     for (const l of t.lessons) {
       run(`${s.id}/${t.id}/${l.id} Kachel`, l.art, l.theme);
-      l.steps.forEach((st, i) => {
+      if (l.play && l.steps) problems.push(`${s.id}/${t.id}/${l.id}: play und steps zugleich`);
+      (l.steps || []).forEach((st, i) => {
         const name = `${s.id}/${t.id}/${l.id} Schritt ${i + 1} (${st.title})`;
         for (const key of ['title', 'text', 'scene']) if (!st[key]) problems.push(name + ': ' + key + ' fehlt');
         if (!st.scene) return;
@@ -78,6 +79,33 @@ for (const s of WW.sections) {
     }
   }
 }
+/* Lichtlabor: Spiegel, Linsen und Prisma rechnen richtig */
+if (WW.optics) {
+  const O = WW.optics, box = [0, 0, 1200, 700];
+  const lamp = (o) => ({ kind: 'lampe', x: 100, y: 300, angle: 0, ...o });
+  const deg = (r) => Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0]) * 180 / Math.PI;
+  /* Wo kreuzt ein Strahl die Achse y = 300? */
+  const cross = (r) => r.a[0] + (300 - r.a[1]) * (r.b[0] - r.a[0]) / (r.b[1] - r.a[1]);
+  const expect = (name, ok) => { if (!ok) problems.push('Lichtlabor: ' + name); };
+  const all = [];
+  let r = O.trace([lamp(), { kind: 'spiegel', x: 400, y: 300, angle: Math.PI / 4 }], box);
+  all.push(...r);
+  expect('Spiegel unter 45° lenkt um 90° ab', r.length === 2 && Math.abs(Math.abs(deg(r[1])) - 90) < 0.01);
+  r = O.trace([lamp(), { kind: 'prisma', x: 400, y: 320, angle: 0.3 }], box);
+  all.push(...r);
+  const fan = r.filter((s) => !s.white && s.a[0] > 420).slice(-6).map(deg);
+  expect('Prisma fächert weißes Licht in 6 Farben auf', fan.length === 6 && fan.every((a, i) => !i || a > fan[i - 1]));
+  r = O.trace([lamp({ light: 'rot' }), { kind: 'prisma', x: 400, y: 320, angle: 0.3 }], box);
+  expect('rotes Licht bleibt im Prisma ein Strahl', r.length === 3);
+  for (const [kind, f, x] of [['sammellinse', 1, 400], ['zerstreuungslinse', -1, 400], ['hohlspiegel', -1, 600]]) {
+    r = O.trace([lamp({ bundle: true }), { kind, x, y: 300, angle: 0 }], box);
+    all.push(...r);
+    const foci = r.filter((s) => s.dist > 0 && (kind === 'hohlspiegel' || s.a[0] > x + 2) && Math.abs(s.b[1] - s.a[1]) > 1e-6).map((s) => cross(s) - x);
+    expect(kind + ' hat einen Brennpunkt', foci.length >= 4 && foci.every((v) => Math.sign(v) === f && Math.abs(Math.abs(v) - 170) < 25));
+  }
+  expect('ungültige Zahl in einem Strahl', all.every((s) => [...s.a, ...s.b, s.dist].every(Number.isFinite)));
+}
+
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
 console.log('Alles in Ordnung.');
