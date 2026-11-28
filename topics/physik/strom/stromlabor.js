@@ -27,6 +27,7 @@
     batterie: 'Die <b>Batterie</b> schiebt den Strom an. Sie hat einen <b>Pluspol (+)</b> und einen <b>Minuspol (−)</b>. Ohne Batterie fließt kein Strom.',
     lampe: 'Die <b>Lampe</b> leuchtet, wenn Strom durch sie fließt. Sie braucht einen Weg hin und einen Weg zurück zur Batterie.',
     schalter: 'Der <b>Schalter</b> macht den Weg auf oder zu. Tippe ihn an, dann geht er an oder aus.',
+    spule: 'Ein <b>Elektromagnet</b> ist ein Eisennagel mit einer <b>Spule</b> aus Draht darum. Fließt Strom hindurch, wird er zum <b>Magneten</b> mit Nordpol (N) und Südpol (S). Im <b>Magnetlabor</b> kannst du ausprobieren, was er anzieht.',
     klammer: 'Eine <b>Büroklammer</b> besteht aus Metall. Metall ist ein <b>Leiter</b>: Der Strom kommt durch.',
     gummi: 'Gummi ist ein <b>Nichtleiter</b>: Der Strom kommt nicht durch. Darum sind Kabel mit Gummi umhüllt.',
     kabel: 'Ein <b>Kabel</b> leitet den Strom von einem Anschlusspunkt zum anderen. Zieh sein Ende woanders hin, oder räume es weg.',
@@ -40,8 +41,9 @@
     gummi: '<b>Radiergummi</b> ist ein Nichtleiter. Der Strom kommt nicht durch.',
     gegeneinander: 'Die Batterien schieben <b>gegeneinander</b>. Dreh eine um, dann ziehen sie zusammen.',
     fliesst: 'Der Kreis ist <b>geschlossen</b>: Der Strom fließt!',
-    schwach: ' Mehrere Lampen teilen sich den Strom, darum leuchten sie schwächer.',
+    schwach: ' Mehrere Teile teilen sich den Strom, darum leuchtet die Lampe schwächer.',
     stark: ' Mit mehr Batterien leuchtet die Lampe heller.',
+    magnet: ' Der <b>Elektromagnet</b> ist jetzt ein Magnet. Dreh die Batterie um, dann tauschen Nordpol und Südpol die Plätze.',
     kurz: 'Ein Kreis nur aus Kabeln ist ein <b>Kurzschluss</b>. Das ist gefährlich! Bau immer eine Lampe ein.',
   };
   /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
@@ -119,6 +121,23 @@
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 24, -1, 5.5, 0, TAU); ctx.fill(); }
       ctx.strokeStyle = p.on ? LIVE : '#e8eef4'; ctx.lineWidth = 6.5;
       ctx.beginPath(); ctx.moveTo(-24, -1); ctx.lineTo(p.on ? 24 : 17, p.on ? -1 : -24); ctx.stroke();
+    } else if (p.kind === 'spule') {
+      /* Eisennagel mit Windungen; mit Strom leuchten die Pole. pole: 1 = Nordpol rechts */
+      const pole = live ? p.pole || 1 : 0;
+      for (const s of [-1, 1]) if (pole) {
+        ctx.fillStyle = s === pole ? '#d03a32' : '#2f9450';
+        ctx.beginPath(); ctx.roundRect(s > 0 ? 26 : -38, -15, 12, 30, 4); ctx.fill();
+      }
+      ctx.fillStyle = '#aab6c2'; ctx.beginPath(); ctx.roundRect(-34, -6, 68, 12, 3); ctx.fill();
+      ctx.strokeStyle = live ? LIVE : '#d08a4c'; ctx.lineWidth = 3;
+      for (let i = 0; i < 8; i++) { const x = -22 + i * 6.3; ctx.beginPath(); ctx.moveTo(x - 2.5, -12); ctx.lineTo(x + 2.5, 12); ctx.stroke(); }
+      if (pole) {
+        ctx.fillStyle = '#fff6e0'; ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.translate(s * 32, -26); ctx.rotate(-((p.rot || 0) % 4) * Math.PI / 2);
+          ctx.fillStyle = s === pole ? '#ff8a80' : '#7fd69a'; ctx.fillText(s === pole ? 'N' : 'S', 0, 0); ctx.restore();
+        }
+      }
     } else if (p.kind === 'gummi') {
       ctx.fillStyle = '#ee8fa8'; ctx.strokeStyle = '#ffd0dc'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.roundRect(-30, -18, 60, 36, 9); ctx.fill(); ctx.stroke();
@@ -269,8 +288,8 @@
       else {
         s = MESSAGE.fliesst;
         if (!m.lamps.length) s = MESSAGE.kurz;
-        else if (m.brightness < 1) s += MESSAGE.schwach;
-        else if (m.brightness > 1) s += MESSAGE.stark;
+        else if (m.lamps.some((p) => p.kind === 'lampe')) s += m.brightness < 1 ? MESSAGE.schwach : m.brightness > 1 ? MESSAGE.stark : '';
+        if (m.lamps.some((p) => p.kind === 'spule')) s += MESSAGE.magnet;
       }
       if (status.innerHTML !== s) status.innerHTML = s;
     }
@@ -416,7 +435,7 @@
       last = now;
       if (!resize()) return;
       const moving = drag && drag.mode === 'move' && drag.moved ? drag.obj : null;
-      if (dirty) { res = C.analyze(parts.filter((p) => p !== moving), wires); explain(); dirty = false; }
+      if (dirty) { res = C.analyze(parts.filter((p) => p !== moving), wires); for (const [p, n] of res.poles) p.pole = n; explain(); dirty = false; }
       ctx.clearRect(0, 0, view[2], view[3]);
       /* Punkteraster */
       ctx.fillStyle = 'rgba(160, 205, 255, 0.16)';
