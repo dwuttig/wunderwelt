@@ -46,6 +46,8 @@
     magnet: ' Der <b>Elektromagnet</b> ist jetzt ein Magnet. Dreh die Batterie um, dann tauschen Nordpol und Südpol die Plätze.',
     kurz: 'Ein Kreis nur aus Kabeln ist ein <b>Kurzschluss</b>. Das ist gefährlich! Bau immer eine Lampe ein.',
   };
+  /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
+  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(MESSAGE), Object.values(WW.circuit.KINDS).map((k) => k.title));
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
@@ -254,7 +256,7 @@
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
     const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text, status),

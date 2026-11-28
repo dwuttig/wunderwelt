@@ -19,11 +19,9 @@
   const speech = WW.speech.supported;
   const speak = WW.speech.speak;
   const stopSpeaking = WW.speech.stop;
-  /* Überschrift, jeder Absatz und „Wusstest du?“ als eigene Teile, damit dazwischen Pausen entstehen */
-  const parts = (...els) => els.flatMap((e) => {
-    const blocks = e.querySelectorAll ? [...e.querySelectorAll('p, li')] : [];
-    return blocks.length ? blocks.map((b) => b.textContent) : [e.textContent];
-  });
+  /* Überschrift, jeder Absatz und „Wusstest du?“ als eigene Teile, damit dazwischen Pausen entstehen.
+     tools/vorlesen.js nimmt genau diese Teile auf. */
+  const stepParts = (step) => [step.title, ...WW.speech.partsOfHtml(step.text), ...(step.fact ? ['Wusstest du?', ...WW.speech.partsOfHtml(step.fact)] : [])];
 
   /* ---------- Kacheln ---------- */
   const thumbs = new Map();
@@ -86,7 +84,7 @@
     const text = h('div', { class: 'scroll' }, counter, title, body, fact);
     const prev = h('button', { class: 'ghost', onclick: () => go(index - 1) }, '‹ Zurück');
     const next = h('button', { class: 'primary', onclick: () => index < lesson.steps.length - 1 ? go(index + 1) : go(0) });
-    const read = speech && h('button', { class: 'ghost', onclick: () => speak(parts(title, body, fact), read) }, '🔊 Vorlesen');
+    const read = speech && h('button', { class: 'ghost', onclick: () => speak(stepParts(lesson.steps[index]), read) }, '🔊 Vorlesen');
     const again = h('button', { class: 'ghost', onclick: () => stage.restart() }, '↻ Nochmal zeigen');
     const dots = h('div', { class: 'dots' }, ...lesson.steps.map((s, i) =>
       h('button', { 'aria-label': `Schritt ${i + 1}: ${s.title}`, title: s.title, onclick: () => go(i) })));
