@@ -119,12 +119,15 @@ if (WW.speech) {
     'ca. 30 km/h, z. B. 5 °C': 'circa 30 Kilometer pro Stunde, zum Beispiel 5 Grad Celsius',
     '13, 14, 15 …': '13, 14, 15 und so weiter.',
     'Rechts hell (bei uns).': 'Rechts hell, bei uns.',
+    'Pluspol (+) und Punkt (●).': 'Pluspol und Punkt.',
     'Das Zeichen < heißt: −4 < 1.': 'Das Zeichen Kleiner-Zeichen heißt: minus 4 kleiner als 1.',
   };
   for (const [text, want] of Object.entries(said)) {
     const got = WW.speech.spoken(text);
     if (got !== want) problems.push(`Vorlesen: „${text}“ wird „${got}“ statt „${want}“`);
   }
+  const p = WW.speech.partsOfHtml('<p>Eins <b>zwei</b>.</p><ul><li>drei &lt; vier</li></ul>Rest');
+  if (JSON.stringify(p) !== '["Eins zwei.","drei < vier","Rest"]') problems.push('Vorlesen: Absätze falsch getrennt: ' + JSON.stringify(p));
   const s = WW.speech.sentences('Am 29. Februar ist Schaltjahr. Merke dir: Rechts hell!');
   if (s.length !== 2) problems.push('Vorlesen: Sätze falsch getrennt: ' + JSON.stringify(s));
   const v = (name, lang = 'de-DE') => WW.speech.score({ name, lang });

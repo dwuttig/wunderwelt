@@ -34,6 +34,8 @@
     prisma: 'Ein <b>Prisma</b> ist ein Glaskörper mit drei Kanten. Im Glas wird Licht langsamer, darum knickt es ab. Man sagt: Es wird <b>gebrochen</b>. Jede Farbe knickt verschieden stark ab, <b>Violett</b> am meisten und <b>Rot</b> am wenigsten. So wird aus weißem Licht ein Regenbogen. Tipp: Probier mal rotes Licht.',
   };
   const NAMES = { leer: 'Lichtlabor', lampe: 'Lampe' };
+  /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
+  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(WW.optics.KINDS).map((k) => k.title));
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
