@@ -49,6 +49,10 @@ Ein Schritt ist `{ title, text, fact, scene, view }`.
   `decor`, `paint`/`own` (Materialien).
 - Farbiges Licht ohne Schattierung: `mat({ flat: true })`; additiv gemischte
   oder sehr helle Farben bleichen durch das Glühen aus.
+- Wie stark alles leuchtet, steht zentral in `WW.glow` (`js/engine/renderer.js`):
+  Lichthof, Schwelle, leuchtende Ränder, Eigenleuchten und `flat` für die
+  Leuchtschatten in CSS (`--glow`) und den 2D-Werkbänken. Dort anpassen statt
+  in einzelnen Modellen.
 
 Statt Schritten kann ein Unterthema eine **Werkbank zum Ausprobieren** sein:
 `play(element, { h, speak })` im `addLesson` baut die Seite selbst (ohne

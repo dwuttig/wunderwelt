@@ -25,7 +25,7 @@
 
   /* ---------- Texte ---------- */
   const INFO = {
-    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Wegräumen</b>.',
+    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Löschen</b>.',
     lampe: 'Die <b>Lampe</b> schickt Licht los. Licht läuft immer <b>geradeaus</b>, bis es auf etwas trifft. Weißes Licht ist eine Mischung aus allen Regenbogenfarben.',
     sammellinse: 'Eine <b>Sammellinse</b> ist in der Mitte dick. Sie lenkt die Strahlen zueinander hin. Wo sie sich treffen, liegt der <b>Brennpunkt</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
     zerstreuungslinse: 'Eine <b>Zerstreuungslinse</b> ist in der Mitte dünn. Sie lenkt die Strahlen <b>auseinander</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
@@ -100,7 +100,7 @@
       ctx.strokeStyle = '#eef4ff';
       ctx.lineWidth = 4;
       ctx.shadowColor = '#b8d4ff';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 * WW.glow.flat;
       ctx.stroke();
     }
     ctx.restore();
@@ -114,7 +114,7 @@
       const [hx, hy] = handlePos(obj);
       ctx.fillStyle = '#d6a8ff';
       ctx.shadowColor = '#d6a8ff';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 14 * WW.glow.flat;
       ctx.beginPath(); ctx.arc(hx, hy, 13, 0, TAU); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#1a0a38';
@@ -130,7 +130,7 @@
     ctx.lineCap = 'round';
     for (const r of rays) {
       ctx.strokeStyle = r.color;
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = 0.16 * WW.glow.flat;
       ctx.lineWidth = 11;
       ctx.beginPath(); ctx.moveTo(r.a[0], r.a[1]); ctx.lineTo(r.b[0], r.b[1]); ctx.stroke();
       ctx.globalAlpha = r.white ? 0.95 : 0.85;
@@ -227,7 +227,7 @@
     const title = h('h2', {});
     const text = h('p', {});
     const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent], read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, lamp); select(null); changed(); } }, '↺ Alles wegräumen');
+    const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, lamp); select(null); changed(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text),
       h('div', { class: 'tools' }, read, voice && voice(), clear));
@@ -245,7 +245,7 @@
           list.push({ id: 'licht-' + id, icon: '●', label: 'Licht ' + l.title, short: l.title, color: l.color, on: (lamp.light || 'weiss') === id, run: () => { lamp.light = id; changed(); } });
         }
       } else {
-        list.push({ id: 'weg', icon: '🗑', label: 'Wegräumen', run: () => take(o) });
+        list.push({ id: 'weg', icon: '🗑', label: 'Löschen', run: () => take(o) });
       }
       return list;
     }

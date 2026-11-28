@@ -77,7 +77,7 @@
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
     ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 10; ctx.stroke();
-    if (live) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = LIVE; ctx.globalAlpha = 0.25; ctx.lineWidth = 15; ctx.stroke(); ctx.restore(); }
+    if (live) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = LIVE; ctx.globalAlpha = 0.25 * WW.glow.flat; ctx.lineWidth = 15; ctx.stroke(); ctx.restore(); }
     ctx.strokeStyle = live ? LIVE : WIRE; ctx.lineWidth = 5.5; ctx.stroke();
     ctx.restore();
   }
@@ -135,7 +135,7 @@
         ctx.save();
         ctx.fillStyle = on ? '#ffffff' : '#ffc34d';
         ctx.strokeStyle = '#2c1a00'; ctx.lineWidth = 2.5;
-        ctx.shadowColor = '#ffc34d'; ctx.shadowBlur = on ? 22 : 10;
+        ctx.shadowColor = '#ffc34d'; ctx.shadowBlur = (on ? 22 : 10) * WW.glow.flat;
         ctx.beginPath(); ctx.arc(x, y, on ? 11 : 8.5, 0, TAU); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
@@ -238,7 +238,7 @@
     const text = h('p', {});
     const status = h('p', { class: 'status' });
     const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles wegräumen');
+    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text, status),
       h('div', { class: 'tools' }, read, voice && voice(), clear));
@@ -254,7 +254,7 @@
       ];
       if (o.kind === 'schalter') list.push({ id: 'an', icon: o.on ? '⏻' : '⏼', label: o.on ? 'Ausschalten' : 'Einschalten', short: o.on ? 'Aus' : 'An', on: o.on, run: () => { o.on = !o.on; changed(); } });
       if (o.kind === 'batterie') list.push({ id: 'um', icon: '⇄', label: 'Plus und Minus tauschen', short: 'Umdrehen', run: () => turn(2) });
-      list.push({ id: 'weg', icon: '🗑', label: 'Wegräumen', short: 'Weg', run: () => take(o) });
+      list.push({ id: 'weg', icon: '🗑', label: 'Löschen', short: 'Weg', run: () => take(o) });
       return list;
     }
 
