@@ -87,6 +87,13 @@ Ringmenü absaugen. Ton über Web Audio (`WW.sound.audio()` in
 Ein- und Ausblendung, Dauerton schaltet sich nach 20 s aus. Rechnung in
 `tools/check.js` geprüft.
 
+Fünftes Beispiel: Biologie › Pflanzen › Pflanzenlabor (`topics/biologie/pflanzen/pflanzenlabor.js`):
+Samen, Licht, Wasser, Erde und Wärme aus dem Inventar auf die Werkbank ziehen, mit
+dem Zeitraffer-Regler (0–30 Tage) wächst die Pflanze oder verkümmert. Rechnung in
+`js/engine/plant.js` (Faktoren für Licht, Wasser, Wärme, Erde; `simulate` rechnet immer
+vom Samen bis zum Tag), in `tools/check.js` geprüft. Texte sind feste Sätze und mit
+`WW.speech.known` angemeldet.
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`) und einen **Rätselmodus**: `js/engine/puzzles.js` hat die Stufen

@@ -277,6 +277,11 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .labbar .status { font-weight: 650; color: var(--amber); }
 .inventory [hidden] { display: none !important; }
 .bench.won { border-color: #7dffa0; box-shadow: 0 0 40px rgba(125, 255, 160, 0.3); }
+/* Zeitraffer im Pflanzenlabor */
+.timebar { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; align-items: center; gap: 12px; z-index: 1; }
+.timebar button { flex: none; min-height: 40px; padding: 6px 14px; }
+.timebar input[type="range"] { flex: 1 1 auto; min-width: 0; height: 32px; accent-color: var(--amber); touch-action: none; }
+.daylabel { flex: none; min-width: 70px; text-align: right; font-weight: 650; color: var(--amber); }
 /* Rätselbereich im Lichtlabor */
 .labbar .about[hidden] { display: none; }
 .riddle { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
