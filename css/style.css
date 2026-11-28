@@ -266,8 +266,8 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .ring-btn.chip .ring-icon { width: 20px; height: 20px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 10px var(--chip); font-size: 0; }
 .ring-btn.chip.on { background: color-mix(in srgb, var(--chip) 35%, var(--night)); border-width: 3px; }
 /* Nur beim Erscheinen des Rings, nicht bei jeder Änderung (z. B. Schalter an/aus) */
-.ring.enter .ring-btn { animation: ring-in 0.18s ease-out; }
-@keyframes ring-in { from { opacity: 0; scale: 0.6; } }
+.ring.enter .ring-btn { animation: ring-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(var(--i, 0) * 25ms) backwards; }
+@keyframes ring-in { from { opacity: 0; scale: 0.3; translate: var(--fx, 0) var(--fy, 0); } }
 @media (prefers-reduced-motion: reduce) { .ring.enter .ring-btn { animation: none; } }
 .labbar .status { font-weight: 650; color: var(--amber); }
 .labbar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 18px; }
