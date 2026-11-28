@@ -53,6 +53,9 @@ Ein Schritt ist `{ title, text, fact, scene, view }`.
   Lichthof, Schwelle, leuchtende Ränder, Eigenleuchten und `flat` für die
   Leuchtschatten in CSS (`--glow`) und den 2D-Werkbänken. Dort anpassen statt
   in einzelnen Modellen.
+- Wie fein alle Formen unterteilt werden, steht zentral in `WW.detail`
+  (`js/engine/geometry.js`, 1 = grob, jetzt 1.6). Die Segmentzahlen in den
+  Modellen bleiben unverändert; Formen werden nur einmal erzeugt.
 
 Statt Schritten kann ein Unterthema eine **Werkbank zum Ausprobieren** sein:
 `play(element, { h, speak })` im `addLesson` baut die Seite selbst (ohne

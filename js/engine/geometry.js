@@ -3,6 +3,12 @@
   'use strict';
   const { V } = WW;
 
+  /* Wie fein alle Formen unterteilt werden (1 = früher). Zentral für die ganze App:
+     mehr Dreiecke = glattere Kanten und Rundungen. Die Formen werden einmal erzeugt
+     und danach nur noch wiederverwendet, deshalb kostet mehr Detail kaum Leistung. */
+  const DETAIL = WW.detail = 1.6;
+  const fine = (n, max = 160) => Math.min(max, Math.max(3, Math.round(n * DETAIL)));
+
   function computeNormals(g) {
     const { pos, idx, nrm } = g;
     nrm.fill(0);
@@ -48,7 +54,7 @@
       const d = [Math.sin(theta) * Math.cos(phi), Math.cos(theta), -Math.sin(theta) * Math.sin(phi)];
       const r = radius * (displace ? displace(d) : 1);
       return [d[0] * r, d[1] * r, d[2] * r];
-    }, detail * 2, detail);
+    }, fine(detail, 72) * 2, fine(detail, 72));
     if (displace) {
       computeNormals(g);
       /* Naht und Pole glätten: Normalen gleicher Punkte zusammenlegen */
@@ -86,7 +92,7 @@
       const p = profile[Math.round(v * (profile.length - 1))];
       const a = u * Math.PI * 2;
       return [Math.cos(a) * p[0], p[1], -Math.sin(a) * p[0]];
-    }, segments, profile.length - 1);
+    }, fine(segments), profile.length - 1);
     return computeNormals(g);
   }
 
@@ -101,7 +107,7 @@
       const r = Math.pow(Math.sin(t), 0.7) * radius;
       const nx = x / (half + radius);
       return [x, Math.cos(a) * r + bend * (nx * nx - 0.35), -Math.sin(a) * r];
-    }, 48, 56);
+    }, fine(48), fine(56));
     return computeNormals(g);
   }
 
@@ -116,6 +122,7 @@
 
   /* Schlauch durch eine Punktliste. radius: Zahl oder Funktion(t). */
   function tube(points, radius = 0.1, segments = 80, sides = 10) {
+    segments = fine(segments, 240); sides = fine(sides, 32);
     const frames = [];
     let normal = null;
     for (let i = 0; i <= segments; i++) {
@@ -140,6 +147,7 @@
   }
 
   function torus(R = 1, r = 0.05, nu = 96, nv = 10) {
+    nu = fine(nu); nv = fine(nv, 32);
     const g = surface((u, v) => {
       const a = u * Math.PI * 2, b = v * Math.PI * 2;
       const q = R + r * Math.cos(b);
@@ -150,6 +158,7 @@
 
   /* Flacher Ring (z. B. Planetenringe). */
   function ring(inner, outer, segments = 96) {
+    segments = fine(segments);
     const g = surface((u, v) => {
       const a = u * Math.PI * 2, r = inner + (outer - inner) * v;
       return [Math.cos(a) * r, 0, Math.sin(a) * r];
@@ -187,7 +196,7 @@
       const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI;
       const c = f(Math.cos(t));
       return [c * f(Math.cos(a)) * sx / 2, f(Math.sin(t)) * sy / 2, -c * f(Math.sin(a)) * sz / 2];
-    }, detail * 2, detail));
+    }, fine(detail, 72) * 2, fine(detail, 72)));
   }
 
   /* Dreikant-Prisma (Glasprisma), Dreieck in der x-y-Ebene. */
