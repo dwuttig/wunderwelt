@@ -210,6 +210,7 @@
     route();
   } catch (error) {
     console.error(error);
-    ui.replaceChildren(h('p', { class: 'empty glass' }, 'Die 3D-Bilder können nicht gestartet werden. Bitte öffne die Seite in einem aktuellen Browser (Edge, Chrome, Firefox oder Safari).'));
+    ui.replaceChildren(h('p', { class: 'empty glass' }, 'Die 3D-Bilder können nicht gestartet werden. Bitte öffne die Seite in einem aktuellen Browser (Edge, Chrome, Firefox oder Safari).'),
+      h('p', { class: 'empty glass', style: 'font-size:14px;opacity:.8' }, 'Technische Meldung: ' + (error && error.message || error) + ((error && error.stack || '').split('\n')[0] ? ' (' + error.stack.split('\n')[0].split('/').slice(-2).join('/') + ')' : '')));
   }
 })(window.WW);
