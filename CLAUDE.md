@@ -56,6 +56,13 @@ Statt Schritten kann ein Unterthema eine **Werkbank zum Ausprobieren** sein:
 Physik › Licht › Lichtlabor (`topics/physik/licht/lichtlabor.js`) mit der
 2D-Strahlenrechnung in `js/engine/optics.js`. `tools/check.js` prüft dort
 Spiegel, Linsen und Prisma mit festen Beispielen.
+Zweites Beispiel: Physik › Strom › Stromlabor (Gitter, Rechnung in
+`js/engine/circuit.js`, ebenfalls in `tools/check.js` geprüft).
+
+Alle Werkbänke teilen `js/lab.js`: `WW.lab.ring(host, h)` zeigt die Aktionen
+des ausgewählten Teils als **Ringmenü** direkt am Teil (keine Aktionsleiste;
+`ring.show(aktionen, x, y, abstand)` je Bild, Aktion = `{ id, icon, label,
+short, run, on?, color? }`), `WW.lab.pickUp` zieht Teile aus dem Inventar.
 
 ## Vorlesen
 

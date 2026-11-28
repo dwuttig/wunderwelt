@@ -132,6 +132,43 @@ if (WW.speech) {
   if (!(v('Anna (Premium)') > v('Anna') && v('Anna') > v('Grandma', 'de-DE'))) problems.push('Vorlesen: Stimmenreihenfolge auf dem Mac falsch');
 }
 
+/* Stromlabor: Wann fließt Strom? */
+if (WW.circuit) {
+  const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor: ' + name); };
+  /* Ein Rechteck: Batterie oben, Lampe rechts, Schalter links */
+  const ring = (change = {}) => [
+    { kind: 'batterie', col: 1, row: 0, rot: 0 }, { kind: 'kabel', col: 2, row: 0, rot: 0 },
+    { kind: 'ecke', col: 3, row: 0, rot: 1 }, { kind: 'lampe', col: 3, row: 1, rot: 1 },
+    { kind: 'ecke', col: 3, row: 2, rot: 2 }, { kind: 'kabel', col: 2, row: 2, rot: 0 },
+    { kind: 'kabel', col: 1, row: 2, rot: 0 }, { kind: 'ecke', col: 0, row: 2, rot: 3 },
+    { kind: 'schalter', col: 0, row: 1, rot: 1, on: true }, { kind: 'ecke', col: 0, row: 0, rot: 0 },
+  ].map((p) => ({ ...p, ...(change[p.kind + p.col + p.row] || {}) }));
+  const lampLight = (r) => [...r.live.entries()].filter(([p]) => p.kind === 'lampe').map(([, v]) => v)[0];
+  let r = C.analyze(ring());
+  expect('geschlossener Kreis fließt', r.loops.length === 1 && r.loops[0].state === 'fliesst' && r.live.size === 10);
+  expect('Lampe leuchtet', lampLight(r) === 1);
+  r = C.analyze(ring({ schalter01: { on: false } }));
+  expect('offener Schalter sperrt', r.loops[0].state === 'gesperrt' && r.live.size === 0 && lampLight(r) === undefined);
+  r = C.analyze(ring({ kabel20: { kind: 'gummi' } }));
+  expect('Gummi sperrt', r.loops[0].state === 'gesperrt');
+  r = C.analyze(ring({ kabel20: { kind: 'klammer' } }));
+  expect('Büroklammer leitet', r.loops[0].state === 'fliesst');
+  r = C.analyze(ring().filter((p) => !(p.col === 1 && p.row === 2)));
+  expect('Lücke macht den Kreis offen', r.loops[0].state === 'offen' && r.live.size === 0);
+  r = C.analyze(ring({ ecke30: { rot: 2 } }));
+  expect('falsch gedrehte Ecke macht den Kreis offen', r.loops[0].state === 'offen');
+  r = C.analyze(ring({ batterie10: { rot: 2 } }));
+  expect('umgedrehte Batterie: Strom läuft andersherum', r.loops[0].state === 'fliesst' && r.loops[0].reversed === false);
+  r = C.analyze(ring({ kabel12: { kind: 'batterie', rot: 2 } }));
+  expect('zwei Batterien in einer Richtung leuchten heller', r.loops[0].state === 'fliesst' && r.loops[0].strength === 2 && lampLight(r) === 1.5);
+  r = C.analyze(ring({ kabel12: { kind: 'batterie', rot: 0 } }));
+  expect('Batterien gegeneinander heben sich auf', r.loops[0].state === 'gegeneinander' && r.live.size === 0);
+  r = C.analyze(ring({ kabel22: { kind: 'lampe' } }));
+  expect('zwei Lampen leuchten schwächer', lampLight(r) === 0.5);
+  const pts = WW.lab.layout(4, 30, 30, 90, 400, 300);
+  expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
+}
+
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
 console.log('Alles in Ordnung.');

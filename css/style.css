@@ -246,6 +246,29 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .bench-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .ghost-item { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 5; opacity: 0.85; filter: drop-shadow(0 0 12px var(--amber)); }
 .ghost-item canvas { display: block; }
+/* Ringmenü: Aktionen rund um das ausgewählte Teil */
+.ring { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ring[hidden] { display: none; }
+.ring-btn {
+  position: absolute; left: 0; top: 0; width: 62px; height: 62px; min-height: 0; padding: 0; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  pointer-events: auto; touch-action: manipulation; color: var(--ink);
+  background: color-mix(in srgb, var(--night) 84%, transparent); border: 2px solid var(--amber);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--amber) 40%, transparent), 0 6px 14px rgba(0, 0, 0, 0.4);
+  animation: ring-in 0.18s ease-out;
+}
+.ring-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--amber) 22%, var(--night)); }
+.ring-btn:active { filter: brightness(1.3); }
+.ring-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.ring-icon { font-size: 22px; line-height: 1; }
+.ring-text { font-size: 11px; font-weight: 650; line-height: 1.05; max-width: 56px; text-align: center; }
+.ring-btn.on { background: color-mix(in srgb, var(--amber) 40%, var(--night)); }
+.ring-btn.chip { border-color: var(--chip); box-shadow: 0 0 14px color-mix(in srgb, var(--chip) 55%, transparent); }
+.ring-btn.chip .ring-icon { width: 20px; height: 20px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 10px var(--chip); font-size: 0; }
+.ring-btn.chip.on { background: color-mix(in srgb, var(--chip) 35%, var(--night)); border-width: 3px; }
+@keyframes ring-in { from { opacity: 0; scale: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .ring-btn { animation: none; } }
+.labbar .status { font-weight: 650; color: var(--amber); }
 .labbar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 18px; }
 .labbar .about { flex: 1 1 320px; }
 .labbar h2 { font-size: 21px; font-weight: 650; line-height: 1.2; }

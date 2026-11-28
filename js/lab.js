@@ -1,0 +1,129 @@
+/* Wunderwelt – Bausteine für die Werkbänke (Lichtlabor, Stromlabor).
+   WW.lab.ring:   Ringmenü mit den Aktionen direkt am ausgewählten Teil.
+   WW.lab.pickUp: Teil aus dem Inventar ziehen, ein Bild folgt dem Finger. */
+(function (WW) {
+  'use strict';
+
+  const SIZE = 62;  /* Durchmesser eines Knopfs in Punkten (Touch-Ziel) */
+  const GAP = 10;   /* Abstand zwischen zwei Knöpfen */
+  const EDGE = 4;   /* Abstand zum Rand der Werkbank */
+
+  /* Wo die Knöpfe sitzen: n Knöpfe auf einem Bogen um (x, y) mit Radius r.
+     Bevorzugt oben, sonst die Richtung, in der alle in die Fläche w × h passen. */
+  function layout(n, x, y, r, w, h, size = SIZE) {
+    const fits = (p) => p[0] - size / 2 >= EDGE && p[0] + size / 2 <= w - EDGE && p[1] - size / 2 >= EDGE && p[1] + size / 2 <= h - EDGE;
+    const spot = (rad, mid, step) => Array.from({ length: n }, (_, i) => {
+      const a = mid + (i - (n - 1) / 2) * step;
+      return [x + Math.cos(a) * rad, y + Math.sin(a) * rad];
+    });
+    let best = null;
+    for (let rad = r; rad <= r + 3 * size; rad += size / 2) {
+      const step = Math.min(2 * Math.asin(Math.min(1, (size + GAP) / (2 * rad))), (2 * Math.PI) / n);
+      for (let k = 0; k < 24; k++) {
+        /* oben zuerst, dann abwechselnd links und rechts davon */
+        const mid = -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+        const pts = spot(rad, mid, step);
+        const inside = pts.filter(fits).length;
+        if (inside === n) return pts;
+        if (!best || inside > best.inside) best = { pts, inside };
+      }
+    }
+    /* Passt nirgends ganz: in die Fläche schieben */
+    return best.pts.map(([px, py]) => [
+      Math.min(Math.max(px, size / 2 + EDGE), w - size / 2 - EDGE),
+      Math.min(Math.max(py, size / 2 + EDGE), h - size / 2 - EDGE),
+    ]);
+  }
+
+  /* host: das Element über der Werkbank (position: relative), h: Bauhelfer der App.
+     Eine Aktion ist { id, icon, label, run, on?, color?, wide? }. */
+  function ring(host, h) {
+    const el = h('div', { class: 'ring', role: 'toolbar', 'aria-label': 'Aktionen für das Teil', hidden: true });
+    host.append(el);
+    let key = '', buttons = [], at = null;
+
+    function build(actions) {
+      el.replaceChildren(...actions.map((a) => {
+        const b = h('button', { class: 'ring-btn', type: 'button', title: a.label, 'aria-label': a.label },
+          h('span', { class: 'ring-icon', 'aria-hidden': 'true' }, a.icon),
+          h('span', { class: 'ring-text' }, a.short || a.label));
+        if (a.color) b.style.setProperty('--chip', a.color);
+        b.classList.toggle('chip', !!a.color);
+        /* Nicht durch die Werkbank fallen lassen: sonst wählt der Tipp ein anderes Teil */
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => { e.stopPropagation(); a.run(); });
+        return b;
+      }));
+      buttons = [...el.children];
+    }
+
+    return {
+      el,
+      /* Zeigt die Aktionen um den Punkt (x, y) in Punkten der Werkbank, r: Abstand vom Teil */
+      show(actions, x, y, r) {
+        const k = actions.map((a) => a.id + ':' + (a.icon || '') + ':' + (a.short || a.label)).join('|');
+        if (k !== key) { build(actions); key = k; at = null; }
+        actions.forEach((a, i) => {
+          buttons[i].classList.toggle('on', !!a.on);
+          buttons[i].setAttribute('aria-pressed', a.on === undefined ? 'false' : String(!!a.on));
+        });
+        const w = host.clientWidth, hh = host.clientHeight;
+        const size = buttons[0] ? buttons[0].offsetWidth || SIZE : SIZE;
+        const where = [x, y, r, w, hh, actions.length].map((v) => Math.round(v)).join(',');
+        if (where !== at) {
+          at = where;
+          layout(actions.length, x, y, r, w, hh, size).forEach(([px, py], i) => {
+            buttons[i].style.transform = `translate(${px - size / 2}px, ${py - size / 2}px)`;
+          });
+        }
+        el.hidden = !actions.length;
+      },
+      hide() { el.hidden = true; },
+    };
+  }
+
+  /* Aus dem Inventar ziehen. drop(at) bekommt die Stelle auf der Ablage
+     ([clientX, clientY]) oder null, wenn nur angetippt wurde. */
+  function pickUp(e, { root, button, target, picture, drop }) {
+    if (e.button) return;
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    const start = [e.clientX, e.clientY];
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost-item';
+    ghost.append(picture);
+    const size = parseFloat(picture.style.width) || 64;
+    let moved = false;
+    const over = (ev) => {
+      const r = target.getBoundingClientRect();
+      return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    };
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 6) { moved = true; root.append(ghost); }
+      ghost.style.transform = `translate(${ev.clientX - size / 2}px, ${ev.clientY - size / 2}px)`;
+      target.classList.toggle('target', moved && over(ev));
+    };
+    const up = (ev) => {
+      button.removeEventListener('pointermove', move);
+      button.removeEventListener('pointerup', up);
+      button.removeEventListener('pointercancel', up);
+      ghost.remove();
+      target.classList.remove('target');
+      if (ev.type === 'pointercancel') return;
+      if (!moved) drop(null);
+      else if (over(ev)) drop([ev.clientX, ev.clientY]);
+    };
+    button.addEventListener('pointermove', move);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointercancel', up);
+    move(e);
+  }
+
+  /* Liegt der Zeiger über dem Element? */
+  const over = (el, e) => {
+    const r = el.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
+
+  WW.lab = { ring, layout, pickUp, over };
+})(window.WW);
