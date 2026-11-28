@@ -103,6 +103,36 @@ if (WW.optics) {
     const foci = r.filter((s) => s.dist > 0 && (kind === 'hohlspiegel' || s.a[0] > x + 2) && Math.abs(s.b[1] - s.a[1]) > 1e-6).map((s) => cross(s) - x);
     expect(kind + ' hat einen Brennpunkt', foci.length >= 4 && foci.every((v) => Math.sign(v) === f && Math.abs(Math.abs(v) - 170) < 25));
   }
+  /* Ziele: nehmen nur ihr Licht an */
+  const ziel = (kind, x, y, angle = 0) => ({ kind, x, y, angle });
+  r = O.trace([lamp(), ziel('ziel-weiss', 500, 300)], box);
+  expect('weißes Ziel nimmt weißes Licht', r.targets.get([lamp(), ziel('ziel-weiss', 500, 300)][1]) === undefined && [...r.targets.values()][0] === 'ok');
+  r = O.trace([lamp({ light: 'rot' }), ziel('ziel-weiss', 500, 300)], box);
+  expect('weißes Ziel nimmt kein rotes Licht', [...r.targets.values()][0] === 'falsch');
+  r = O.trace([lamp({ light: 'rot' }), ziel('ziel-rot', 500, 300)], box);
+  expect('rotes Ziel nimmt rotes Licht', [...r.targets.values()][0] === 'ok');
+  r = O.trace([lamp({ light: 'blau' }), ziel('ziel-rot', 500, 300)], box);
+  expect('rotes Ziel nimmt kein blaues Licht', [...r.targets.values()][0] === 'falsch');
+  r = O.trace([lamp(), ziel('ziel-rot', 500, 600)], box);
+  expect('Ziel abseits bleibt offen', [...r.targets.values()][0] === 'offen');
+  r = O.trace([lamp(), ziel('ziel-rot', 500, 300)], box);
+  expect('Ziel hält das Licht auf', r.every((s) => s.b[0] <= 501));
+  /* Rätsel: Musterlösung löst, leere Werkbank nicht, kleine Fehler sind erlaubt */
+  if (WW.puzzles) {
+    for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+      for (const def of WW.puzzles.LEVELS) {
+        const b = WW.puzzles.build(def, W, H), name = `Rätsel ${def.id} (${W}×${H})`;
+        const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
+        expect(name + ': Musterlösung löst es', ok(b.solution));
+        expect(name + ': leere Werkbank löst es nicht', !ok([]));
+        expect(name + ': Ziele liegen im Bild', b.targets.length > 0 && b.targets.every((t) => t.x > 0 && t.x < W && t.y > 0 && t.y < H));
+        for (const d of [-8, 8]) {
+          expect(name + ': 8 Punkte daneben geht noch', ok(b.solution.map((o) => ({ ...o, x: o.x + (o.kind === 'prisma' ? d : 0) }))));
+        }
+        for (const need of Object.keys(def.allowed)) expect(name + ': Lösung braucht ' + need, b.solution.some((o) => o.kind === need));
+      }
+    }
+  }
   expect('ungültige Zahl in einem Strahl', all.every((s) => [...s.a, ...s.b, s.dist].every(Number.isFinite)));
 }
 

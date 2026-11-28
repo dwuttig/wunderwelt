@@ -64,6 +64,14 @@ Zweites Beispiel: Physik › Strom › Stromlabor (Teile frei auf dem Brett, Kab
 werden von Anschlusspunkt zu Anschlusspunkt gezogen; Rechnung in
 `js/engine/circuit.js`, ebenfalls in `tools/check.js` geprüft).
 
+Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
+sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
+oder `falsch`) und einen **Rätselmodus**: `js/engine/puzzles.js` hat die Stufen
+(`LEVELS`). Ziele und Lampe sind fest (`locked`); die Ziele werden aus einer
+Musterlösung berechnet, damit sie immer erreichbar sind. `tools/check.js` prüft
+jede Stufe (Lösung löst, leere Werkbank nicht, 8 Punkte Spielraum). Neue Stufe:
+Eintrag in `LEVELS` mit `allowed`, `make(W, H)`.
+
 Alle Werkbänke teilen `js/lab.js`: `WW.lab.ring(host, h)` zeigt die Aktionen
 des ausgewählten Teils als **Ringmenü** direkt am Teil (keine Aktionsleiste;
 `ring.show(aktionen, x, y, abstand)` je Bild, Aktion = `{ id, icon, label,
