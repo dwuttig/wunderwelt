@@ -165,6 +165,36 @@ if (WW.speech) {
   if (!(v('Anna (Premium)') > v('Anna') && v('Anna') > v('Grandma', 'de-DE'))) problems.push('Vorlesen: Stimmenreihenfolge auf dem Mac falsch');
 }
 
+/* Mischlabor: Säure, Base, Farbe, Schichten */
+if (WW.mixing) {
+  const X = WW.mixing, expect = (name, ok) => { if (!ok) problems.push('Mischlabor: ' + name); };
+  const glass = (cont) => ({ cont: { ...cont } });
+  const an = (cont) => X.analyse(glass(cont));
+  expect('leeres Glas hat keinen pH-Wert', an({}).ph === null);
+  expect('Wasser ist neutral', an({ wasser: 3 }).ph === 7 && an({ wasser: 3 }).kind === 'neutral');
+  expect('Essig ist sauer', an({ essig: 1, wasser: 3 }).kind === 'sauer' && an({ essig: 1, wasser: 3 }).ph < 5);
+  expect('mehr Essig ist saurer', an({ essig: 2, wasser: 2 }).ph < an({ essig: 1, wasser: 3 }).ph);
+  expect('Zitrone ist saurer als Essig', an({ zitrone: 1, wasser: 2 }).ph < an({ essig: 1, wasser: 2 }).ph);
+  expect('Natron in Wasser ist eine Base', an({ natron: 1, wasser: 3 }).kind === 'base' && an({ natron: 1, wasser: 3 }).ph < 9);
+  expect('Natron ohne Flüssigkeit tut nichts', an({ natron: 2 }).ph === null && an({ natron: 2 }).reacted === 0);
+  const b = an({ essig: 1, natron: 1, wasser: 2 });
+  expect('Essig und Natron sprudeln', b.reacted > 0.9);
+  expect('Essig 2 + Natron 1: Säure bleibt übrig', an({ essig: 2, natron: 1, wasser: 1 }).kind === 'sauer');
+  expect('genau ausgeglichen ist neutral', an({ essig: 6, natron: 5, wasser: 1 }).kind === 'neutral');
+  expect('Natron im Überschuss bleibt Base, Rest liegt unten', an({ natron: 4, wasser: 2 }).sedNatron > 0);
+  expect('Salz löst sich in Wasser, nicht in Öl', an({ salz: 1, wasser: 2 }).sedSalz === 0 && an({ salz: 2, oel: 2 }).sedSalz === 2);
+  const c = (cont) => X.analyse(glass(cont)).color.map(Math.round);
+  const red = c({ kohl: 1, essig: 2, wasser: 1 }), vio = c({ kohl: 1, wasser: 3 }), blue = c({ kohl: 1, natron: 1, wasser: 3 });
+  expect('Rotkohlsaft: sauer rot, neutral violett, Base blau', red[0] > 200 && red[2] < 130 && vio[0] > 90 && vio[0] < 170 && vio[2] > 190 && blue[2] > 200 && blue[0] < 100);
+  expect('Öl gibt eine eigene Schicht', an({ oel: 2, wasser: 2 }).oil === 2 && an({ oel: 2, wasser: 2 }).V === 2);
+  const g = glass({}); let full = 0;
+  while (X.add(g, 'wasser') !== null) full++;
+  expect('Glas fasst ' + X.CAP + ' Portionen', full === X.CAP && !X.canAdd(g, 'oel') && X.canAdd(g, 'natron'));
+  const g2 = glass({ essig: 1, wasser: 1 });
+  expect('Natron einfüllen meldet Sprudeln', X.add(g2, 'natron') > 0.9 && X.add(glass({ wasser: 1 }), 'salz') === 0);
+  expect('alle Sätze vorhanden', X.describe(glass({ essig: 1, natron: 1, kohl: 1, wasser: 2 }), true).every((k) => X.MSG[k]));
+}
+
 /* Stromlabor: Wann fließt Strom? */
 if (WW.circuit) {
   const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor: ' + name); };

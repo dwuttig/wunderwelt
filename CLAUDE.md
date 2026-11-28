@@ -93,6 +93,14 @@ dem Zeitraffer-Regler (0–30 Tage) wächst die Pflanze oder verkümmert. Rechnu
 `js/engine/plant.js` (Faktoren für Licht, Wasser, Wärme, Erde; `simulate` rechnet immer
 vom Samen bis zum Tag), in `tools/check.js` geprüft. Texte sind feste Sätze und mit
 `WW.speech.known` angemeldet.
+Siebtes Beispiel: Chemie › Stoffe › Mischlabor (`topics/chemie/stoffe/mischlabor.js`):
+drei Gläser, Haushaltsstoffe (Wasser, Saft, Essig, Zitronensaft, Öl, Natron, Salz,
+Rotkohlsaft) per Ziehen oder Antippen portionsweise einfüllen. Sichtbar werden
+Färbung, Sprudeln (Natron + Säure), Ölschicht, gelöstes Salz und Bodensatz sowie
+die Rotkohl-Farbskala sauer/neutral/Base. Rechnung in `js/engine/mixing.js`
+(alle Sätze zum Glas stehen vorformuliert in `WW.mixing.MSG`, damit sie vertont
+werden können), in `tools/check.js` geprüft. Nur harmlose Stoffe, mit Hinweis, zu
+Hause nur mit Erwachsenen zu mischen.
 
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
