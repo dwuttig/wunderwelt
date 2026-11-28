@@ -236,7 +236,7 @@
     const text = h('p', {});
     const status = h('p', { class: 'status' });
     const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles wegräumen');
+    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text, status),
       h('div', { class: 'tools' }, read, voice && voice(), clear));
@@ -252,7 +252,7 @@
       ];
       if (o.kind === 'schalter') list.push({ id: 'an', icon: o.on ? '⏻' : '⏼', label: o.on ? 'Ausschalten' : 'Einschalten', short: o.on ? 'Aus' : 'An', on: o.on, run: () => { o.on = !o.on; changed(); } });
       if (o.kind === 'batterie') list.push({ id: 'um', icon: '⇄', label: 'Plus und Minus tauschen', short: 'Umdrehen', run: () => turn(2) });
-      list.push({ id: 'weg', icon: '🗑', label: 'Wegräumen', short: 'Weg', run: () => take(o) });
+      list.push({ id: 'weg', icon: '🗑', label: 'Löschen', short: 'Weg', run: () => take(o) });
       return list;
     }
 
