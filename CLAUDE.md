@@ -72,7 +72,28 @@ Drittes Beispiel: Physik › Kräfte › Schwimmlabor (Gegenstände ins Wasserbe
 ziehen, Flüssigkeit am Becken per Ringmenü wählen, Pegel steigt; Rechnung in
 `js/engine/buoyancy.js`, in `tools/check.js` geprüft).
 
-Viertes Beispiel: Chemie › Stoffe › Mischlabor (`topics/chemie/stoffe/mischlabor.js`):
+Sechstes Beispiel: Physik › Kräfte › Schwerkraftlabor (`topics/physik/kraefte/schwerkraftlabor.js`):
+Kugeln, Klotz und Feder fallen, rollen die Rampe hinunter (Neigung und Reibung per
+Ringmenü an der Rampe) oder hängen als Pendel (Masse, Länge); Boden antippen wählt
+Erde oder Mond (Schwerkraft, Luft). Rechnung in `js/engine/motion.js`, in
+`tools/check.js` geprüft (Fallzeit, 5/7-Rollen, Haften, Pendelzeit, Mond √6).
+
+Viertes Beispiel: Physik › Schall › Schall- und Wellenlabor
+(`topics/physik/schall/schalllabor.js`): Schallquelle (Saite, Stimmgabel,
+Lautsprecher) in die Luftkammer ziehen, Schieber für Tonhöhe (Frequenz) und
+Lautstärke (Amplitude), Luftteilchen und Wellenkurve in Zeitlupe, Luft per
+Ringmenü absaugen. Ton über Web Audio (`WW.sound.audio()` in
+`js/engine/sound.js`): erst nach dem Tippen, Lautstärke begrenzt, weiche
+Ein- und Ausblendung, Dauerton schaltet sich nach 20 s aus. Rechnung in
+`tools/check.js` geprüft.
+
+Fünftes Beispiel: Biologie › Pflanzen › Pflanzenlabor (`topics/biologie/pflanzen/pflanzenlabor.js`):
+Samen, Licht, Wasser, Erde und Wärme aus dem Inventar auf die Werkbank ziehen, mit
+dem Zeitraffer-Regler (0–30 Tage) wächst die Pflanze oder verkümmert. Rechnung in
+`js/engine/plant.js` (Faktoren für Licht, Wasser, Wärme, Erde; `simulate` rechnet immer
+vom Samen bis zum Tag), in `tools/check.js` geprüft. Texte sind feste Sätze und mit
+`WW.speech.known` angemeldet.
+Siebtes Beispiel: Chemie › Stoffe › Mischlabor (`topics/chemie/stoffe/mischlabor.js`):
 drei Gläser, Haushaltsstoffe (Wasser, Saft, Essig, Zitronensaft, Öl, Natron, Salz,
 Rotkohlsaft) per Ziehen oder Antippen portionsweise einfüllen. Sichtbar werden
 Färbung, Sprudeln (Natron + Säure), Ölschicht, gelöstes Salz und Bodensatz sowie
