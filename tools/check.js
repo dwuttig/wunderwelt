@@ -256,7 +256,7 @@ if (WW.circuit) {
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
@@ -446,6 +446,37 @@ if (WW.buoyancy) {
   r = settle('apfel', 'oel');
   const w = settle('apfel', 'wasser');
   expect('Apfel taucht in Öl tiefer ein als in Wasser', r.under > w.under + 0.05 && r.under < 1);
+}
+
+/* Schwerkraftlabor-Rätsel: Musterlösung löst, leere Werkbank und Fehlversuche nicht */
+if (WW.motion && WW.motion.LEVELS) {
+  const M = WW.motion, expect = (name, ok) => { if (!ok) problems.push('Schwerkraftlabor-Rätsel: ' + name); };
+  const bench = (def, W, H) => M.resetBench(M.newBench(W, H), def.setup);
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of M.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      const empty = bench(def, W, H);
+      M.runBench(empty, def.secs);
+      expect(name + ': leere Werkbank löst es nicht', !def.check(empty).done);
+      const b = bench(def, W, H);
+      def.solve(b);
+      expect(name + ': Musterlösung nutzt nur erlaubte Dinge', b.items.every((o) => (def.allowed[o.kind] || 0) >= b.items.filter((q) => q.kind === o.kind).length));
+      M.runBench(b, def.secs);
+      expect(name + ': Musterlösung löst es', def.check(b).done);
+      expect(name + ': alles bleibt im Bild', b.items.every((o) => Number.isFinite(o.x) && o.x > 0 && o.x < W && o.y > 0 && o.y < H));
+      expect(name + ': Statussatz ist vertont', [def.check(empty)].every((r) => !r.status || def.texts.includes(r.status)));
+    }
+  }
+  /* Falsche Wege */
+  const L = Object.fromEntries(M.LEVELS.map((l) => [l.id, l]));
+  const wrong = (id, prep, secs) => { const def = L[id], b = bench(def, 700, 480); prep(b); M.runBench(b, secs || def.secs); return def.check(b); };
+  expect('Klotz auf Eis bleibt nicht liegen', !wrong('liegen', (b) => { const o = M.newThing('klotz', 0, 0); M.placeOnRamp(b.world, o, 60); b.items.push(o); }).done);
+  expect('Klotz auf dem Boden gilt nicht', !wrong('liegen', (b) => { b.items.push(M.newThing('klotz', 600, 300)); }, 6).done);
+  expect('Flache Rampe: Kugel ist zu langsam', !wrong('tempo', (b) => { const o = M.newThing('stahl', 0, 0); M.placeOnRamp(b.world, o, 40); b.items.push(o); }).done);
+  expect('Langes Pendel schwingt zu langsam', !wrong('schnell', (b) => { b.pend.phi = 0.5; }).done);
+  expect('Pendel auf der Erde ist nicht auf dem Mond', !wrong('mond', (b) => { b.pend.phi = 0.5; }, 25).done);
+  expect('Feder auf der Erde fällt nicht wie die Kugel', !wrong('feder', (b) => { const w = b.world.floorY - 280; b.items.push(M.newThing('stahl', 400, w), M.newThing('feder', 500, w)); }, 25).done);
+  expect('Feder und Kugel in verschiedenen Höhen sind nicht gleichzeitig', !wrong('feder', (b) => { b.world.planet = 'mond'; b.items.push(M.newThing('stahl', 400, b.world.floorY - 150), M.newThing('feder', 500, 30)); }, 8).done);
 }
 
 /* Schwerkraftlabor: Fallen, Rollen, Rutschen, Pendel; Erde und Mond */
