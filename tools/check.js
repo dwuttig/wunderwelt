@@ -1,0 +1,561 @@
+/* Prüft alle Themen ohne Browser:  node tools/check.js [teil-des-pfads ...]
+   Baut jede Szene auf, lässt 20 Sekunden ablaufen und meldet Fehler,
+   ungültige Zahlen und nicht aufgedeckte Rechenzeilen.
+   Mit Pfad-Teilen werden nur passende Dateien aus topics/ geladen. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+
+global.window = global;
+window.matchMedia = () => ({ matches: false });
+const element = () => ({ classList: { add() {} } });
+const load = (f) => eval.call(null, fs.readFileSync(path.join(root, f), 'utf8') + '\n//# sourceURL=' + f);
+
+const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const shared = [...index.matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/app.js');
+shared.forEach(load);
+
+const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true })
+  .flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
+const only = process.argv.slice(2);
+const files = walk('topics').filter((f) => f.endsWith('.js'))
+  /* thema.js zuerst */
+  .sort((a, b) => (b.endsWith('thema.js') - a.endsWith('thema.js')) || a.localeCompare(b))
+  .filter((f) => !only.length || only.some((o) => f.includes(o)) || f.endsWith('thema.js'));
+const problems = [];
+for (const f of files) { try { load(f); } catch (e) { problems.push(f + ': ' + e.message); } }
+
+function run(name, build, theme) {
+  const nodes = [], updaters = [], labels = [];
+  let shown = 0;
+  WW.decor = (WW.themes[theme] || {}).decor;
+  if (!WW.themes[theme]) problems.push(name + ': unbekannte Welt ' + theme);
+  const add = (n) => { if (!n) throw new Error('add() ohne Knoten'); nodes.push(n); if (n.update) updaters.push(n.update); return n; };
+  const label = (text, target, offset = [0, 0, 0]) => {
+    if (!target) throw new Error('label ohne Ziel: ' + text);
+    const l = { el: element(), target, offset, visible: true, setText() {} };
+    labels.push(l);
+    return l;
+  };
+  const scene = { add, hud: add, window: add, label, hudLabel: label, caption() {}, calc: (n) => { shown = Math.max(shown, n); }, onUpdate: (u) => updaters.push(u) };
+  const check = (n) => {
+    const values = [...n.pos, ...n.rot, ...n.scale, n.alpha, ...(n.basis || [])];
+    if (n.cloud) for (const v of n.cloud.data) values.push(v);
+    if (n.geo) for (let i = 0; i < n.geo.pos.length; i += 97) values.push(n.geo.pos[i]);
+    if (values.some((v) => !Number.isFinite(v))) throw new Error('ungültige Zahl (NaN/Infinity/undefined)');
+    n.children.forEach(check);
+  };
+  try {
+    const update = build(scene);
+    if (update) updaters.push(update);
+    for (let t = 0; t <= 20; t += 0.2) {
+      updaters.forEach((u) => u(t, 0.05));
+      nodes.forEach(check);
+      for (const l of labels) if (Array.isArray(l.target) && [...l.target, ...l.offset].some((v) => !Number.isFinite(v))) throw new Error('Schild mit ungültiger Position');
+    }
+  } catch (e) {
+    problems.push(`${name}: ${e.message}\n    ${(e.stack || '').split('\n')[1] || ''}`);
+  }
+  return shown;
+}
+
+let steps = 0;
+const selected = (l) => !only.length || only.some((o) => files.some((f) => f.includes(o) && f.endsWith('/' + l.id + '.js')));
+for (const s of WW.sections) {
+  for (const t of s.topics) {
+    run(`${s.id}/${t.id} Kachel`, t.art, t.theme);
+    for (const l of t.lessons) {
+      run(`${s.id}/${t.id}/${l.id} Kachel`, l.art, l.theme);
+      if (l.play && l.steps) problems.push(`${s.id}/${t.id}/${l.id}: play und steps zugleich`);
+      (l.steps || []).forEach((st, i) => {
+        const name = `${s.id}/${t.id}/${l.id} Schritt ${i + 1} (${st.title})`;
+        for (const key of ['title', 'text', 'scene']) if (!st[key]) problems.push(name + ': ' + key + ' fehlt');
+        if (!st.scene) return;
+        const shown = run(name, st.scene, l.theme);
+        if (st.calc && shown !== st.calc.length) problems.push(`${name}: calc zeigt ${shown} von ${st.calc.length} Zeilen`);
+        steps++;
+      });
+    }
+  }
+}
+/* Lichtlabor: Spiegel, Linsen und Prisma rechnen richtig */
+if (WW.optics) {
+  const O = WW.optics, box = [0, 0, 1200, 700];
+  const lamp = (o) => ({ kind: 'lampe', x: 100, y: 300, angle: 0, ...o });
+  const deg = (r) => Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0]) * 180 / Math.PI;
+  /* Wo kreuzt ein Strahl die Achse y = 300? */
+  const cross = (r) => r.a[0] + (300 - r.a[1]) * (r.b[0] - r.a[0]) / (r.b[1] - r.a[1]);
+  const expect = (name, ok) => { if (!ok) problems.push('Lichtlabor: ' + name); };
+  const all = [];
+  let r = O.trace([lamp(), { kind: 'spiegel', x: 400, y: 300, angle: Math.PI / 4 }], box);
+  all.push(...r);
+  expect('Spiegel unter 45° lenkt um 90° ab', r.length === 2 && Math.abs(Math.abs(deg(r[1])) - 90) < 0.01);
+  r = O.trace([lamp(), { kind: 'prisma', x: 400, y: 320, angle: 0.3 }], box);
+  all.push(...r);
+  const fan = r.filter((s) => !s.white && s.a[0] > 420).slice(-6).map(deg);
+  expect('Prisma fächert weißes Licht in 6 Farben auf', fan.length === 6 && fan.every((a, i) => !i || a > fan[i - 1]));
+  r = O.trace([lamp({ light: 'rot' }), { kind: 'prisma', x: 400, y: 320, angle: 0.3 }], box);
+  expect('rotes Licht bleibt im Prisma ein Strahl', r.length === 3);
+  for (const [kind, f, x] of [['sammellinse', 1, 400], ['zerstreuungslinse', -1, 400], ['hohlspiegel', -1, 600]]) {
+    r = O.trace([lamp({ bundle: true }), { kind, x, y: 300, angle: 0 }], box);
+    all.push(...r);
+    const foci = r.filter((s) => s.dist > 0 && (kind === 'hohlspiegel' || s.a[0] > x + 2) && Math.abs(s.b[1] - s.a[1]) > 1e-6).map((s) => cross(s) - x);
+    expect(kind + ' hat einen Brennpunkt', foci.length >= 4 && foci.every((v) => Math.sign(v) === f && Math.abs(Math.abs(v) - 170) < 25));
+  }
+  /* Ziele: nehmen nur ihr Licht an */
+  const ziel = (kind, x, y, angle = 0) => ({ kind, x, y, angle });
+  r = O.trace([lamp(), ziel('ziel-weiss', 500, 300)], box);
+  expect('weißes Ziel nimmt weißes Licht', r.targets.get([lamp(), ziel('ziel-weiss', 500, 300)][1]) === undefined && [...r.targets.values()][0] === 'ok');
+  r = O.trace([lamp({ light: 'rot' }), ziel('ziel-weiss', 500, 300)], box);
+  expect('weißes Ziel nimmt kein rotes Licht', [...r.targets.values()][0] === 'falsch');
+  r = O.trace([lamp({ light: 'rot' }), ziel('ziel-rot', 500, 300)], box);
+  expect('rotes Ziel nimmt rotes Licht', [...r.targets.values()][0] === 'ok');
+  r = O.trace([lamp({ light: 'blau' }), ziel('ziel-rot', 500, 300)], box);
+  expect('rotes Ziel nimmt kein blaues Licht', [...r.targets.values()][0] === 'falsch');
+  r = O.trace([lamp(), ziel('ziel-rot', 500, 600)], box);
+  expect('Ziel abseits bleibt offen', [...r.targets.values()][0] === 'offen');
+  r = O.trace([lamp(), ziel('ziel-rot', 500, 300)], box);
+  expect('Ziel hält das Licht auf', r.every((s) => s.b[0] <= 501));
+  /* Rätsel: Musterlösung löst, leere Werkbank nicht, kleine Fehler sind erlaubt */
+  if (WW.puzzles) {
+    for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+      for (const def of WW.puzzles.LEVELS) {
+        const b = WW.puzzles.build(def, W, H), name = `Rätsel ${def.id} (${W}×${H})`;
+        const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
+        expect(name + ': Musterlösung löst es', ok(b.solution));
+        expect(name + ': leere Werkbank löst es nicht', !ok([]));
+        expect(name + ': Ziele liegen im Bild', b.targets.length > 0 && b.targets.every((t) => t.x > 0 && t.x < W && t.y > 0 && t.y < H));
+        for (const d of [-8, 8]) {
+          expect(name + ': 8 Punkte daneben geht noch', ok(b.solution.map((o) => ({ ...o, x: o.x + (o.kind === 'prisma' ? d : 0) }))));
+        }
+        for (const need of Object.keys(def.allowed)) expect(name + ': Lösung braucht ' + need, b.solution.some((o) => o.kind === need));
+      }
+    }
+  }
+  expect('ungültige Zahl in einem Strahl', all.every((s) => [...s.a, ...s.b, s.dist].every(Number.isFinite)));
+}
+
+/* Vorlesen: Text wird fürs Ohr aufbereitet */
+if (WW.speech) {
+  const said = {
+    '6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂.': '6 C O 2 plus 6 H 2 O wird zu C 6 H 12 O 6 plus 6 O 2.',
+    'Es ist 4:30 Uhr.': 'Es ist 4 Uhr 30.',
+    'Vor etwa 13 000 Jahren.': 'Vor etwa 13000 Jahren.',
+    'Etwa 365 ¼ Tage, also 29 ½ Tage.': 'Etwa 365 und ein Viertel Tage, also 29 einhalb Tage.',
+    'Neumond → zunehmend → Vollmond': 'Neumond, dann zunehmend, dann Vollmond',
+    'Probier 1-, 2- und 5-Cent-Münzen, 3-mal.': 'Probier 1, 2 und 5 Cent-Münzen, 3 mal.',
+    'Es ist −3 Grad – brr!': 'Es ist minus 3 Grad, brr!',
+    'ca. 30 km/h, z. B. 5 °C': 'circa 30 Kilometer pro Stunde, zum Beispiel 5 Grad Celsius',
+    '13, 14, 15 …': '13, 14, 15 und so weiter.',
+    'Rechts hell (bei uns).': 'Rechts hell, bei uns.',
+    'Pluspol (+) und Punkt (●).': 'Pluspol und Punkt.',
+    'Das Zeichen < heißt: −4 < 1.': 'Das Zeichen Kleiner-Zeichen heißt: minus 4 kleiner als 1.',
+  };
+  for (const [text, want] of Object.entries(said)) {
+    const got = WW.speech.spoken(text);
+    if (got !== want) problems.push(`Vorlesen: „${text}“ wird „${got}“ statt „${want}“`);
+  }
+  const p = WW.speech.partsOfHtml('<p>Eins <b>zwei</b>.</p><ul><li>drei &lt; vier</li></ul>Rest');
+  if (JSON.stringify(p) !== '["Eins zwei.","drei < vier","Rest"]') problems.push('Vorlesen: Absätze falsch getrennt: ' + JSON.stringify(p));
+  const s = WW.speech.sentences('Am 29. Februar ist Schaltjahr. Merke dir: Rechts hell!');
+  if (s.length !== 2) problems.push('Vorlesen: Sätze falsch getrennt: ' + JSON.stringify(s));
+  const v = (name, lang = 'de-DE') => WW.speech.score({ name, lang });
+  if (!(v('Microsoft Katja Online (Natural) - German (Germany)') > v('Microsoft Hedda - German (Germany)'))) problems.push('Vorlesen: natürliche Stimme nicht bevorzugt');
+  if (!(v('Anna (Premium)') > v('Anna') && v('Anna') > v('Grandma', 'de-DE'))) problems.push('Vorlesen: Stimmenreihenfolge auf dem Mac falsch');
+}
+
+/* Mischlabor: Säure, Base, Farbe, Schichten */
+if (WW.mixing) {
+  const X = WW.mixing, expect = (name, ok) => { if (!ok) problems.push('Mischlabor: ' + name); };
+  const glass = (cont) => ({ cont: { ...cont } });
+  const an = (cont) => X.analyse(glass(cont));
+  expect('leeres Glas hat keinen pH-Wert', an({}).ph === null);
+  expect('Wasser ist neutral', an({ wasser: 3 }).ph === 7 && an({ wasser: 3 }).kind === 'neutral');
+  expect('Essig ist sauer', an({ essig: 1, wasser: 3 }).kind === 'sauer' && an({ essig: 1, wasser: 3 }).ph < 5);
+  expect('mehr Essig ist saurer', an({ essig: 2, wasser: 2 }).ph < an({ essig: 1, wasser: 3 }).ph);
+  expect('Zitrone ist saurer als Essig', an({ zitrone: 1, wasser: 2 }).ph < an({ essig: 1, wasser: 2 }).ph);
+  expect('Natron in Wasser ist eine Base', an({ natron: 1, wasser: 3 }).kind === 'base' && an({ natron: 1, wasser: 3 }).ph < 9);
+  expect('Natron ohne Flüssigkeit tut nichts', an({ natron: 2 }).ph === null && an({ natron: 2 }).reacted === 0);
+  const b = an({ essig: 1, natron: 1, wasser: 2 });
+  expect('Essig und Natron sprudeln', b.reacted > 0.9);
+  expect('Essig 2 + Natron 1: Säure bleibt übrig', an({ essig: 2, natron: 1, wasser: 1 }).kind === 'sauer');
+  expect('genau ausgeglichen ist neutral', an({ essig: 6, natron: 5, wasser: 1 }).kind === 'neutral');
+  expect('Natron im Überschuss bleibt Base, Rest liegt unten', an({ natron: 4, wasser: 2 }).sedNatron > 0);
+  expect('Salz löst sich in Wasser, nicht in Öl', an({ salz: 1, wasser: 2 }).sedSalz === 0 && an({ salz: 2, oel: 2 }).sedSalz === 2);
+  const c = (cont) => X.analyse(glass(cont)).color.map(Math.round);
+  const red = c({ kohl: 1, essig: 2, wasser: 1 }), vio = c({ kohl: 1, wasser: 3 }), blue = c({ kohl: 1, natron: 1, wasser: 3 });
+  expect('Rotkohlsaft: sauer rot, neutral violett, Base blau', red[0] > 200 && red[2] < 130 && vio[0] > 90 && vio[0] < 170 && vio[2] > 190 && blue[2] > 200 && blue[0] < 100);
+  expect('Öl gibt eine eigene Schicht', an({ oel: 2, wasser: 2 }).oil === 2 && an({ oel: 2, wasser: 2 }).V === 2);
+  const g = glass({}); let full = 0;
+  while (X.add(g, 'wasser') !== null) full++;
+  expect('Glas fasst ' + X.CAP + ' Portionen', full === X.CAP && !X.canAdd(g, 'oel') && X.canAdd(g, 'natron'));
+  const g2 = glass({ essig: 1, wasser: 1 });
+  expect('Natron einfüllen meldet Sprudeln', X.add(g2, 'natron') > 0.9 && X.add(glass({ wasser: 1 }), 'salz') === 0);
+  expect('alle Sätze vorhanden', X.describe(glass({ essig: 1, natron: 1, kohl: 1, wasser: 2 }), true).every((k) => X.MSG[k]));
+}
+
+/* Stromlabor: Wann fließt Strom? */
+if (WW.circuit) {
+  const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor: ' + name); };
+  /* Batterie, Schalter und Lampe in einer Reihe, drei Kabel im Kreis */
+  const build = (change = {}) => {
+    const P = {
+      bat: { kind: 'batterie', x: 100, y: 100, rot: 0 }, lamp: { kind: 'lampe', x: 400, y: 100, rot: 0 },
+      sw: { kind: 'schalter', x: 250, y: 300, rot: 0, on: true },
+    };
+    for (const [k, v] of Object.entries(change)) if (P[k]) Object.assign(P[k], v);
+    const W = [
+      { a: [P.bat, 1], b: [P.lamp, 0] },   /* Plus → Lampe */
+      { a: [P.lamp, 1], b: [P.sw, 1] },    /* Lampe → Schalter */
+      { a: [P.sw, 0], b: [P.bat, 0] },     /* Schalter → Minus */
+    ];
+    return { P, W, parts: Object.values(P) };
+  };
+  const lampLight = (r) => [...r.live.entries()].filter(([p]) => p.kind === 'lampe').map(([, v]) => v)[0];
+  let t = build(), r = C.analyze(t.parts, t.W);
+  expect('geschlossener Kreis fließt', r.loops.length === 1 && r.loops[0].state === 'fliesst' && r.live.size === 3 && r.liveWires.size === 3);
+  expect('Lampe leuchtet', lampLight(r) === 1);
+  t = build({ sw: { on: false } }); r = C.analyze(t.parts, t.W);
+  expect('Schalter aus sperrt', r.loops[0].state === 'gesperrt' && r.live.size === 0 && lampLight(r) === undefined);
+  t = build({ sw: { kind: 'gummi' } }); r = C.analyze(t.parts, t.W);
+  expect('Gummi sperrt', r.loops[0].state === 'gesperrt');
+  t = build({ sw: { kind: 'klammer' } }); r = C.analyze(t.parts, t.W);
+  expect('Büroklammer leitet', r.loops[0].state === 'fliesst');
+  t = build(); r = C.analyze(t.parts, t.W.slice(0, 2));
+  expect('fehlendes Kabel: offen', r.loops[0].state === 'offen' && r.live.size === 0);
+  t = build(); t.W[0] = { a: [t.P.lamp, 0], b: [t.P.bat, 0] }; t.W[2] = { a: [t.P.sw, 0], b: [t.P.bat, 1] };
+  r = C.analyze(t.parts, t.W);
+  expect('Batterie falsch herum angeschlossen: Strom läuft andersherum', r.loops[0].state === 'fliesst' && r.loops[0].reversed === false);
+  t = build(); r = C.analyze(t.parts.filter((p) => p !== t.P.sw), t.W);
+  expect('Teil entfernt: Kabel zählen nicht mehr', r.loops[0].state === 'offen');
+  /* Zweite Batterie in den Kreis: Schalter durch Batterie ersetzen */
+  t = build({ sw: { kind: 'batterie' } }); t.W[1] = { a: [t.P.lamp, 1], b: [t.P.sw, 0] }; t.W[2] = { a: [t.P.sw, 1], b: [t.P.bat, 0] };
+  r = C.analyze(t.parts, t.W);
+  expect('zwei Batterien Plus→Minus leuchten heller', r.loops[0].state === 'fliesst' && r.loops[0].strength === 2 && lampLight(r) === 1.5);
+  t = build({ sw: { kind: 'batterie' } }); r = C.analyze(t.parts, t.W);
+  expect('Batterien gegeneinander heben sich auf', r.loops[0].state === 'gegeneinander' && r.live.size === 0);
+  /* Zwei Lampen: Schalter durch Lampe ersetzen */
+  t = build({ sw: { kind: 'lampe' } }); r = C.analyze(t.parts, t.W);
+  expect('zwei Lampen leuchten schwächer', lampLight(r) === 0.5);
+  /* Anschlusspunkte drehen mit */
+  expect('Anschlusspunkte folgen der Drehung', Math.abs(C.pos({ x: 0, y: 0, rot: 1 }, 1)[1] - C.REACH) < 1e-9 && Math.abs(C.pos({ x: 0, y: 0, rot: 1 }, 0)[1] + C.REACH) < 1e-9);
+  /* Elektromagnet im Kreis: wird magnetisch, Pole tauschen mit der Stromrichtung */
+  t = build({ lamp: { kind: 'spule' } }); r = C.analyze(t.parts, t.W);
+  expect('Elektromagnet im geschlossenen Kreis ist an', r.loops[0].state === 'fliesst' && r.poles.get(t.P.lamp) === 1);
+  t = build({ lamp: { kind: 'spule' } }); t.W[0] = { a: [t.P.bat, 1], b: [t.P.lamp, 1] }; t.W[1] = { a: [t.P.lamp, 0], b: [t.P.sw, 1] };
+  r = C.analyze(t.parts, t.W);
+  expect('Elektromagnet andersherum angeschlossen: Pole getauscht', r.poles.get(t.P.lamp) === -1);
+  t = build({ lamp: { kind: 'spule' }, sw: { on: false } }); r = C.analyze(t.parts, t.W);
+  expect('Elektromagnet ohne Strom ist aus', r.poles.size === 0);
+  const pts = WW.lab.layout(4, 30, 30, 90, 400, 300);
+  expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
+}
+
+/* Rätselmodus (js/lab.js): gemeinsame Regeln für alle Labore + der Baustein selbst */
+if (WW.lab && WW.lab.riddles) {
+  const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
+  /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS]].filter((l) => l[1]);
+  for (const [lab, levels] of labs) {
+    expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
+    expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
+    for (const l of levels) {
+      expect(`${lab} ${l.id}: id, title, task, hint, allowed`, l.id && l.title && l.task && l.hint && l.allowed && typeof l.allowed === 'object');
+      const texts = [l.title, l.task, l.hint, l.win, ...(l.texts || [])].filter(Boolean);
+      expect(`${lab} ${l.id}: Texte sind Deutsch und ohne Rest`, texts.every((t) => !/undefined|\[object/.test(t)));
+    }
+  }
+  /* Der Baustein mit einem Spielzeug-Labor, ohne Browser */
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = { tag, hidden: !!attrs.hidden, textContent: '', innerHTML: '', onclick: attrs.onclick, kids, style: {}, toggles: {},
+      classList: { toggle(c, on) { e.toggles[c] = on; }, add() {}, remove() {} } };
+    return e;
+  };
+  const bench = el('div'), about = el('div');
+  const levels = [
+    { id: 'a', title: 'Eins', task: 'Aufgabe <b>eins</b>.', hint: 'Tipp eins.', allowed: { x: 1 } },
+    { id: 'b', title: 'Zwei', task: 'Aufgabe zwei.', hint: 'Tipp zwei.', allowed: {}, win: 'Juhu!' },
+  ];
+  let ok = false, loaded = 0, freed = 0;
+  const rd = WW.lab.riddles({
+    h: el, id: 'test', levels, bench, about, refresh: () => rd.refresh(),
+    load: () => { loaded++; return { built: true }; }, free: () => { freed++; },
+    check: () => ({ done: ok, ok: 1, total: 2, note: 'Hinweis.' }),
+  });
+  expect('Baustein: anfangs frei, Teile unbegrenzt', rd.active === null && rd.limit('x') === null && !rd.full('x', 5));
+  rd.modeBtn.onclick();
+  expect('Baustein: Knopf startet erste Stufe', rd.active && rd.active.index === 0 && loaded === 1 && rd.active.built.built && rd.el.hidden === false && about.hidden === true);
+  expect('Baustein: Inventar begrenzt', rd.limit('x') === 1 && rd.limit('y') === 0 && rd.full('x', 1) && !rd.full('x', 0));
+  rd.judge();
+  expect('Baustein: Fortschritt „Getroffen“', rd.el.kids[1].kids[2].innerHTML === 'Getroffen: <b>1</b> von <b>2</b>. Hinweis.' && !rd.active.won);
+  ok = true; rd.judge();
+  expect('Baustein: Erfolg wird gemerkt', rd.active.won && rd.solved.has('a') && rd.el.kids[1].kids[2].innerHTML === '⭐ Geschafft!' && bench.toggles.won === true);
+  rd.start(1); ok = true; rd.judge();
+  expect('Baustein: letzte Stufe, eigener Erfolgssatz', rd.active.last && rd.el.kids[1].kids[2].innerHTML.includes('alle'));
+  rd.modeBtn.onclick();
+  expect('Baustein: zurück zum freien Ausprobieren', rd.active === null && freed === 1 && about.hidden === false && rd.el.hidden === true);
+  const texts = WW.lab.riddleTexts(levels, { maxTotal: 2 });
+  expect('Baustein: Texte für die Vertonung', texts.includes('Rätsel 1: Eins') && texts.includes('Aufgabe <b>eins</b>. <i>Tipp:</i> Tipp eins.') && texts.includes('Getroffen: <b>1</b> von <b>2</b>.') && texts.includes('Juhu!'));
+}
+
+/* Stromlabor-Rätsel: Musterlösung löst, leeres Brett nicht, Fehlversuche nicht */
+if (WW.circuit && WW.circuit.LEVELS) {
+  const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor-Rätsel: ' + name); };
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of C.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      const state = () => {
+        const b = def.make(W, H);
+        return { b, parts: b.parts.slice(), wires: b.wires.slice() };
+      };
+      const judge = (st) => {
+        const res = C.analyze(st.parts, st.wires);
+        return def.check({ parts: st.parts, res, main: C.main(res) });
+      };
+      const st = state();
+      expect(name + ': leeres Brett löst es nicht', !judge(st).done);
+      const s = state(), sol = s.b.solve();
+      s.parts.push(...sol.parts); s.wires.push(...sol.wires);
+      expect(name + ': Musterlösung löst es', judge(s).done);
+      expect(name + ': Teile liegen im Bild', s.parts.every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
+      for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
+    }
+  }
+  /* Falsche Wege */
+  {
+    const [, , lv3, lv4] = [0, 0, C.LEVELS[2], C.LEVELS[3]];
+    const gummi = (() => {
+      const b = lv3.make(700, 480), [bat, lamp] = b.parts, g = { kind: 'gummi', x: 350, y: 130, rot: 0 };
+      const parts = [...b.parts, g], wires = [...b.wires, { a: [lamp, 1], b: [g, 1] }, { a: [g, 0], b: [bat, 0] }];
+      const res = C.analyze(parts, wires);
+      return lv3.check({ parts, res, main: C.main(res) });
+    })();
+    expect('Radiergummi löst „Leiter oder Nichtleiter“ nicht', !gummi.done);
+    const gegen = (() => {
+      const b = lv4.make(700, 480), [bat, lamp] = b.parts, b2 = { kind: 'batterie', x: 350, y: 130, rot: 0 };
+      const parts = [...b.parts, b2], wires = [{ a: [bat, 1], b: [lamp, 0] }, { a: [lamp, 1], b: [b2, 1] }, { a: [b2, 0], b: [bat, 0] }];
+      const res = C.analyze(parts, wires);
+      return lv4.check({ parts, res, main: C.main(res) });
+    })();
+    expect('Batterien gegeneinander lösen „Heller leuchten“ nicht', !gegen.done);
+    const direkt = (() => {
+      const lv = C.LEVELS[1], b = lv.make(700, 480), [bat, sw, lamp] = b.parts;
+      sw.on = true;
+      const wires = [{ a: [bat, 1], b: [lamp, 0] }, { a: [lamp, 1], b: [bat, 0] }];
+      const res = C.analyze(b.parts, wires);
+      return lv.check({ parts: b.parts, res, main: C.main(res) });
+    })();
+    expect('Kreis ohne Schalter löst „Der Schalter“ nicht (mit Hinweis)', !direkt.done && !!direkt.note);
+  }
+}
+
+/* Magnetlabor: Feld, Anziehen, Abstoßen, Kompass, Elektromagnet */
+if (WW.magnet) {
+  const M = WW.magnet, expect = (name, ok) => { if (!ok) problems.push('Magnetlabor: ' + name); };
+  const area = [0, 0, 2000, 2000];
+  const run = (objs, secs = 3) => { let c = []; for (let t = 0; t < secs; t += 1 / 120) c = M.step(objs, 1 / 120, null, area); return c; };
+  const bar = (x, angle = 0) => ({ kind: 'stabmagnet', x, y: 500, angle });
+  /* Nordpol rechts: über der Mitte zeigt das Feld vom Nordpol zum Südpol, also nach links */
+  let b = M.field([bar(500)], [500, 380]);
+  expect('Feld läuft außen vom Nordpol zum Südpol', b[0] < 0 && Math.abs(b[1]) < 1e-9);
+  /* Kompass rechts vom Nordpol zeigt vom Magneten weg */
+  let c = { kind: 'kompass', x: 680, y: 500 };
+  run([bar(500), c]);
+  expect('Kompass zeigt vom Nordpol weg', c.needle > -0.6 && c.needle < 0.1);
+  c = { kind: 'kompass', x: 500, y: 500 };
+  run([c]);
+  expect('Kompass ohne Magnet zeigt nach Norden (oben)', Math.abs(c.needle + Math.PI / 2) < 0.05);
+  /* Nordpol vor Südpol: ziehen sich an und berühren sich */
+  let m1 = bar(500), m2 = bar(700), con = run([m1, m2]);
+  expect('verschiedene Pole ziehen sich an', con.length === 1 && Math.abs(m2.x - m1.x - 124) < 1);
+  m1 = bar(500); m2 = bar(700, Math.PI); run([m1, m2]);
+  expect('gleiche Pole stoßen sich ab', m2.x - m1.x > 260);
+  m1 = bar(500); m2 = bar(1000); run([m1, m2]);
+  expect('weit entfernte Magnete bleiben liegen', m1.x === 500 && m2.x === 1000);
+  /* Eisen wird angezogen, Kupfer, Gummi und Holz nicht */
+  for (const kind of ['klammer', 'nagel', 'kupfer', 'gummi', 'holz']) {
+    const m = bar(500), o = { kind, x: 640, y: 500, angle: 0 }, con2 = run([m, o]);
+    const iron = !!M.KINDS[kind].iron;
+    expect(kind + (iron ? ' wird angezogen' : ' bleibt liegen'), iron ? con2.length === 1 : o.x === 640 && m.x === 500);
+  }
+  const far = { kind: 'klammer', x: 800, y: 500, angle: 0 };
+  run([bar(500), far]);
+  expect('Büroklammer weit weg bleibt liegen', far.x === 800);
+  /* Elektromagnet: nur mit Strom ein Magnet, Umpolen tauscht die Pole */
+  const coil = (o) => ({ kind: 'elektromagnet', x: 500, y: 500, angle: 0, turns: 2, ...o });
+  expect('Elektromagnet aus hat kein Feld', M.field([coil({ on: false })], [500, 380])[0] === 0);
+  const fOn = M.field([coil({ on: true })], [500, 380]), fFlip = M.field([coil({ on: true, flip: true })], [500, 380]);
+  expect('Elektromagnet an hat ein Feld, Umpolen dreht es um', fOn[0] < 0 && fFlip[0] > 0);
+  const weak = M.field([coil({ on: true, turns: 1 })], [500, 380])[0], strong = M.field([coil({ on: true, turns: 3 })], [500, 380])[0];
+  expect('mehr Windungen: stärker', Math.abs(strong) > Math.abs(weak));
+  const n = { kind: 'nagel', x: 640, y: 500, angle: 0 };
+  expect('Elektromagnet an zieht Eisennagel an', run([coil({ on: true }), n]).length === 1);
+  const n2 = { kind: 'nagel', x: 640, y: 500, angle: 0 };
+  expect('Elektromagnet aus zieht nichts an', run([coil({ on: false }), n2]).length === 0 && n2.x === 640);
+  /* Feldlinien enden am Südpol */
+  const L = M.lines([bar(500)], [0, 0, 1000, 1000]);
+  expect('Feldlinien laufen zum Südpol', L.length > 6 && L.filter((l) => l.end === 'sued' || l.end === 'magnet').length >= L.length / 2 && L.every((l) => l.pts.every((p) => p.every(Number.isFinite))));
+}
+
+/* Pflanzenlabor: Wächst die Pflanze, oder verkümmert sie? */
+if (WW.plant) {
+  const P = WW.plant, expect = (name, ok) => { if (!ok) problems.push('Pflanzenlabor: ' + name); };
+  const base = { seed: 'bohne', soil: 'erde', light: 1, water: 1, temp: 20 };
+  const at = (c, d) => P.simulate({ ...base, ...c }, d);
+  const best = at({}, 30);
+  expect('beste Bedingungen: blüht, gesund', best.stage === 'bluete' && best.health > 0.95 && best.flower > 0.8);
+  expect('Wachstum nimmt mit der Zeit zu', [0, 5, 10, 15, 20].every((d, i, a) => !i || at({}, d).m >= at({}, a[i - 1]).m) && at({}, 0).stage === 'samen');
+  expect('Dunkel: langer blasser Trieb, dann verkümmert', at({ light: 0 }, 8).etio && at({ light: 0 }, 8).stage === 'dunkel' && at({ light: 0 }, 30).dead && at({ light: 0 }, 30).m < 0.1);
+  expect('Wenig Licht wächst langsamer', at({ light: 0.3 }, 20).m < best.m * 0.6 && !at({ light: 0.3 }, 30).dead);
+  expect('Ohne Gießen: keimt kurz, dann vertrocknet', at({ water: 0 }, 30).dead && P.reason(at({ water: 0 }, 30), { ...base, water: 0 }) === 'trocken');
+  expect('Zu viel Wasser schadet', at({ water: 2.5 }, 30).health < 0.6 && P.reason(at({ water: 2.5 }, 30), { ...base, water: 2.5 }) === 'nass');
+  expect('Kälte: Samen keimt nicht', !at({ temp: 3 }, 30).germinated && P.reason(at({ temp: 3 }, 30), { ...base, temp: 3 }) === 'samenKalt');
+  expect('Hitze: Samen keimt kaum', !at({ temp: 40 }, 15).germinated);
+  expect('Sand wächst schlechter, Sand mit mehr Wasser besser', at({ soil: 'sand' }, 24).m < at({}, 24).m && at({ soil: 'sand', water: 1.6 }, 24).m > at({ soil: 'sand' }, 24).m);
+  expect('Kresse ist schneller, Sonnenblume langsamer', at({ seed: 'kresse' }, 12).m > at({}, 12).m && at({ seed: 'sonnenblume' }, 12).m < at({}, 12).m);
+  expect('Leerer Topf bleibt leer', at({ seed: null }, 30).stage === 'leer');
+  expect('Alle Zahlen gültig', [0, 7, 30].every((d) => ['m', 'health', 'f', 'stretch', 'reserve'].every((k) => Number.isFinite(at({ temp: 28, light: 0.5 }, d)[k]))));
+}
+
+/* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
+if (WW.buoyancy) {
+  const B = WW.buoyancy, expect = (name, ok) => { if (!ok) problems.push('Schwimmlabor: ' + name); };
+  const settle = (kind, fluid, o = {}) => {
+    const tank = { left: 0, right: 360, top: 0, bottom: 320, width: 360, fill: 176, fluid };
+    const thing = { kind, x: 180, y: 60, vy: 0, tank: true, fill: 'leer', ...o };
+    for (let i = 0; i < 120 * 12; i++) B.step(tank, 400, [thing], 1 / 120, null);
+    const level = B.level(tank, [thing]), k = B.KINDS[kind];
+    return { thing, level, tank, k, under: B.submerged(thing, level) / k.area, rise: tank.bottom - tank.fill - level };
+  };
+  let r = settle('holz', 'wasser');
+  expect('Holz taucht zur Hälfte ein', Math.abs(r.under - 0.5) < 0.02 && r.thing.y + r.k.h / 2 < r.tank.bottom - 1);
+  expect('Pegel steigt um verdrängte Fläche durch Breite', Math.abs(r.rise - r.under * r.k.area / r.tank.width) < 0.5 && r.rise > 3);
+  r = settle('kork', 'wasser');
+  expect('Korken schwimmt hoch oben', Math.abs(r.under - 0.24) < 0.02);
+  r = settle('stein', 'salzwasser');
+  expect('Stein liegt am Boden', Math.abs(r.thing.y + r.k.h / 2 - r.tank.bottom) < 0.01 && r.under === 1);
+  expect('Ei sinkt in Wasser, schwimmt in Salzwasser', B.verdict({ kind: 'ei' }, 'wasser') === 'sinkt' && B.verdict({ kind: 'ei' }, 'salzwasser') === 'schwimmt');
+  r = settle('ei', 'salzwasser');
+  expect('Ei taucht in Salzwasser zu 9 Zehnteln ein', Math.abs(r.under - 0.9) < 0.02);
+  expect('Knete: Kugel sinkt, Boot schwimmt, gleiche Masse', B.verdict({ kind: 'knetkugel' }, 'wasser') === 'sinkt' && B.verdict({ kind: 'knetboot' }, 'oel') === 'schwimmt'
+    && Math.abs(B.density({ kind: 'knetboot' }) * B.KINDS.knetboot.area - B.density({ kind: 'knetkugel' }) * B.KINDS.knetkugel.area) < 1e-6);
+  expect('U-Boot: Luft schwimmt, halb schwebt, voll sinkt', ['leer', 'halb', 'voll'].map((fill) => B.verdict({ kind: 'uboot', fill }, 'wasser')).join() === 'schwimmt,schwebt,sinkt');
+  r = settle('uboot', 'wasser', { fill: 'halb', y: 200 });
+  expect('schwebendes U-Boot bleibt unter Wasser stehen', r.under === 1 && Math.abs(r.thing.vy) < 0.5 && r.thing.y + r.k.h / 2 < r.tank.bottom - 1);
+  r = settle('apfel', 'oel');
+  const w = settle('apfel', 'wasser');
+  expect('Apfel taucht in Öl tiefer ein als in Wasser', r.under > w.under + 0.05 && r.under < 1);
+}
+
+/* Schwerkraftlabor: Fallen, Rollen, Rutschen, Pendel; Erde und Mond */
+if (WW.motion) {
+  const M = WW.motion, expect = (name, ok) => { if (!ok) problems.push('Schwerkraftlabor: ' + name); };
+  const mk = (planet, angle = 25, surface = 'holz') => ({ planet, floorY: 600, width: 900, ramp: { foot: [400, 600], len: 330, angle, surface } });
+  const fall = (planet, kind, mass = 'mittel', h = 300) => {
+    const w = mk(planet), o = M.newThing(kind, 700, 600 - M.radius({ kind, mass }) - h, mass);
+    let t = 0;
+    while (!o.contact && t < 20) { M.step(w, [o], 1 / 240, null); t += 1 / 240; }
+    return t;
+  };
+  const exact = Math.sqrt(2 * 300 / M.gpx('mond'));
+  expect('Fallzeit auf dem Mond stimmt mit t = √(2h/g)', Math.abs(fall('mond', 'stahl') - exact) / exact < 0.03);
+  expect('Auf dem Mond fallen Feder und Kugel gleich schnell', Math.abs(fall('mond', 'feder') - fall('mond', 'stahl')) < 0.05);
+  expect('Auf der Erde fällt die Feder viel langsamer', fall('erde', 'feder') > fall('erde', 'stahl') * 2.5);
+  expect('Auf dem Mond dauert der Fall länger', fall('mond', 'stahl') > fall('erde', 'stahl') * 2.2);
+  expect('In Luft fällt eine schwere Kugel etwas schneller als eine leichte', fall('erde', 'tischtennis', 'schwer') < fall('erde', 'tischtennis', 'leicht'));
+  /* Auf die Rampe legen und rollen/rutschen lassen */
+  const ride = (kind, angle, surface, mass = 'mittel', planet = 'erde', secs = 1.2) => {
+    const w = mk(planet, angle, surface), G = M.rampGeom(w.ramp), r = M.radius({ kind, mass });
+    const o = M.newThing(kind, G.T[0] + G.d[0] * 40 + G.n[0] * (r + 1), G.T[1] + G.d[1] * 40 + G.n[1] * (r + 1), mass);
+    const x0 = [o.x, o.y];
+    for (let i = 0; i < 240 * secs; i++) M.step(w, [o], 1 / 240, null);
+    return { o, dist: Math.hypot(o.x - x0[0], o.y - x0[1]), v: Math.hypot(o.vx, o.vy) };
+  };
+  const g = M.gpx('erde'), sin25 = Math.sin(25 * Math.PI / 180);
+  let r = ride('stahl', 25, 'holz', 'mittel', 'erde', 0.8);
+  expect('Kugel rollt mit 5/7 · g · sin(Winkel)', Math.abs(r.v - (5 / 7) * g * sin25 * 0.8) / ((5 / 7) * g * sin25 * 0.8) < 0.06 && !r.o.slip);
+  r = ride('stahl', 25, 'eis', 'mittel', 'erde', 0.8);
+  const ice = g * (sin25 - 0.03 * Math.cos(25 * Math.PI / 180)) * 0.8;
+  expect('Auf Eis rutscht die Kugel fast ohne Reibung und dreht sich kaum', Math.abs(r.v - ice) / ice < 0.05 && Math.abs(r.o.w * 20) < r.v * 0.3 && r.o.slip);
+  expect('Rollen und Rutschen: schwere und leichte Kugel gleich schnell', Math.abs(ride('stahl', 25, 'holz', 'schwer').dist - ride('stahl', 25, 'holz', 'leicht').dist) < 3);
+  r = ride('klotz', 10, 'holz', 'mittel', 'erde', 2);
+  expect('Klotz bleibt bei flacher Rampe aus Holz liegen', r.dist < 2 && r.o.still);
+  r = ride('klotz', 40, 'holz', 'mittel', 'erde', 1);
+  expect('Klotz rutscht bei steiler Rampe aus Holz', r.dist > 100);
+  r = ride('klotz', 30, 'gummi', 'mittel', 'erde', 2);
+  expect('Auf Gummi bleibt der Klotz bei 30° liegen', r.dist < 6 && r.v === 0);
+  r = ride('klotz', 30, 'eis', 'schwer', 'erde', 2);
+  expect('Auf Eis rutscht der Klotz immer', r.dist > 200);
+  r = ride('stahl', 25, 'holz', 'mittel', 'mond', 0.8);
+  expect('Auf dem Mond rollt die Kugel langsamer', r.v < ride('stahl', 25, 'holz', 'mittel', 'erde', 0.8).v / 4);
+  /* Rollt die Kugel unten auf den Boden, bleibt sie dran und fällt nicht durch */
+  {
+    const w = mk('erde'), G = M.rampGeom(w.ramp), r2 = M.radius({ kind: 'gummi', mass: 'mittel' });
+    const o = M.newThing('stahl', G.T[0] + 30, G.T[1] - 25, 'mittel'); let low = 0;
+    for (let i = 0; i < 240 * 20; i++) { M.step(w, [o], 1 / 240, null); low = Math.max(low, o.y + M.radius(o) - 600); }
+    expect('Kugel bleibt über dem Boden und kommt zur Ruhe', low < 0.5 && o.still && Number.isFinite(o.x) && r2 > 0);
+  }
+  /* Gummiball springt, aber immer niedriger */
+  {
+    const w = mk('erde'), o = M.newThing('gummi', 700, 100, 'mittel'); let bounces = 0, top = [], was = false, minY = 1e9;
+    for (let i = 0; i < 240 * 6; i++) {
+      M.step(w, [o], 1 / 240, null);
+      if (o.contact && !was) { bounces++; if (bounces > 1) top.push(minY); minY = 1e9; }
+      was = !!o.contact; minY = Math.min(minY, o.y);
+    }
+    expect('Gummiball springt mehrmals, jedes Mal niedriger', bounces >= 4 && top.every((v, i) => !i || v > top[i - 1]));
+  }
+  /* Pendel: T = 2π √(L/g), unabhängig von der Masse, auf dem Mond viel langsamer */
+  const swing = (planet, len, mass, secs = 30) => {
+    const w = mk(planet), p = M.newPendulum([450, 40]);
+    p.len = len; p.mass = mass; p.phi = 0.15;
+    for (let i = 0; i < 240 * secs; i++) M.stepPendulum(w, p, 1 / 240, false);
+    return p.period;
+  };
+  const T = (len, planet) => M.pendulumPeriod(len, M.gpx(planet));
+  expect('Pendel: Schwingzeit stimmt (Erde, 240)', Math.abs(swing('erde', 240, 'mittel') - T(240, 'erde')) / T(240, 'erde') < 0.02);
+  expect('Pendel: Schwingzeit stimmt (Erde, 120)', Math.abs(swing('erde', 120, 'mittel') - T(120, 'erde')) / T(120, 'erde') < 0.02);
+  expect('Pendel: Masse ändert die Schwingzeit nicht', Math.abs(swing('erde', 240, 'leicht') - swing('erde', 240, 'schwer')) < 0.03);
+  expect('Pendel: kurzer Faden schwingt schneller', swing('erde', 120, 'mittel') < swing('erde', 240, 'mittel') * 0.8);
+  expect('Pendel: auf dem Mond √6-mal langsamer', Math.abs(swing('mond', 240, 'mittel', 60) / swing('erde', 240, 'mittel') - Math.sqrt(9.81 / 1.62)) < 0.08);
+  {
+    const w = mk('erde'), a = M.newPendulum([450, 40]), b = M.newPendulum([450, 40]);
+    a.mass = 'leicht'; b.mass = 'schwer'; a.phi = b.phi = 0.5;
+    for (let i = 0; i < 240 * 20; i++) { M.stepPendulum(w, a, 1 / 240, false); M.stepPendulum(w, b, 1 / 240, false); }
+    expect('Pendel: in Luft schwingt das schwere länger', Math.abs(b.phi) + Math.abs(b.w) > 0 && Math.hypot(b.phi, b.w / 2) > Math.hypot(a.phi, a.w / 2));
+  }
+}
+
+/* Schall- und Wellenlabor: Tonhöhe, Wellenlänge, Welle braucht Luft */
+if (WW.sound) {
+  const K = WW.sound, expect = (name, ok) => { if (!ok) problems.push('Schalllabor: ' + name); };
+  expect('Saite: 40 cm geben 440 Hz, kürzer ist höher', Math.abs(K.stringFreq(40) - 440) < 0.01 && K.stringFreq(20) > K.stringFreq(40));
+  expect('Wellenlänge von 440 Hz ist etwa 78 cm', Math.abs(K.wavelength(440) - 0.78) < 0.01);
+  expect('Höherer Ton hat kürzere Welle', K.wavelength(880) < K.wavelength(440) && K.lambdaPx(880) < K.lambdaPx(440));
+  expect('Ton a und c', K.note(440).name === 'A' && K.note(261.6).name === 'C' && K.note(880).name === 'A');
+  expect('Gabeln: tief < mittel < hoch', K.FORKS.tief < K.FORKS.mittel && K.FORKS.mittel < K.FORKS.hoch);
+  expect('Zupfen klingt ab, Lautsprecher bleibt', K.swing('saite', 0.5) > K.swing('saite', 4) && K.swing('lautsprecher', 5) === 1 && K.swing('saite', -1) === 0);
+  const wave = (air, amp) => Math.max(...Array.from({ length: 200 }, (_, i) => Math.abs(K.particle(100, 5 + i * 0.01, amp, 100, 90, air))));
+  expect('Welle: lauter = größerer Ausschlag', wave(1, 1) > 1.9 * wave(1, 0.5) - 1e-9);
+  expect('Ohne Luft kommt nichts an', wave(K.AIR.leer, 1) === 0 && wave(K.AIR.halb, 1) < wave(K.AIR.voll, 1));
+  expect('Welle braucht Zeit zum Ziel', K.particle(900, 5, 1, 100, 90, 1) === 0 && K.particle(900, 11, 1, 100, 90, 1) !== 0);
+  expect('Regler im sicheren Bereich', K.FMIN >= 100 && K.FMAX <= 1000 && K.MASTER <= 0.2);
+}
+
+/* Vorlesen: Zu jedem Satz muss es eine aktuelle Aufnahme geben (python3 tools/vorlesen.py) */
+if (!only.length) {
+  try {
+    const wanted = JSON.parse(require('child_process').execFileSync('node', [path.join(__dirname, 'vorlesen-texte.js')], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+    const listed = new Set([...fs.readFileSync(path.join(root, 'audio/index.js'), 'utf8').matchAll(/'([0-9a-f]{8})': 1/g)].map((m) => m[1]));
+    const onDisk = new Set(fs.existsSync(path.join(root, 'audio')) ? fs.readdirSync(path.join(root, 'audio')).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)) : []);
+    const missing = Object.keys(wanted).filter((k) => !listed.has(k) || !onDisk.has(k));
+    const stale = [...onDisk].filter((k) => !wanted[k]);
+    if (missing.length) problems.push(`Vorlesen: ${missing.length} Sätze ohne Audiodatei, z. B. „${wanted[missing[0]]}“. Bitte  python3 tools/vorlesen.py  ausführen und audio/ mit committen.`);
+    if (stale.length) problems.push(`Vorlesen: ${stale.length} Audiodateien gehören zu Sätzen, die es nicht mehr gibt. Bitte  python3 tools/vorlesen.py  ausführen.`);
+  } catch (e) { problems.push('Vorlesen: Audio-Prüfung fehlgeschlagen: ' + e.message.split('\n')[0]); }
+}
+
+console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
+if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
+console.log('Alles in Ordnung.');
