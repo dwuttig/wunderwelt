@@ -130,6 +130,11 @@ keine Aufnahme, spricht die Gerätestimme. **Nach Textänderungen** neu aufnehme
 `python3 tools/vorlesen.py` (Anleitung oben in der Datei). Feste Sätze einer
 Werkbank mit `WW.speech.known(...)` anmelden, damit sie mit aufgenommen werden.
 
+**Regel (Daniel): Jeder Text, der vorgelesen werden kann, braucht eine Audiodatei.**
+Wer Texte neu schreibt oder ändert (Schritte, Fakten, Werkbank-Texte), führt
+danach `python3 tools/vorlesen.py` aus und committet `audio/` mit. `node
+tools/check.js` schlägt fehl, wenn Aufnahmen fehlen oder veraltet sind.
+
 ## Welten (Stil je Fachgebiet bzw. Thema)
 
 | Welt | Hintergrund | benutzt von |
