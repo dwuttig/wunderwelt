@@ -9,8 +9,8 @@
   const EDGE = 4;   /* Abstand zum Rand der Werkbank */
 
   /* Wo die Knöpfe sitzen: n Knöpfe auf einem Bogen um (x, y) mit Radius r.
-     Bevorzugt oben, sonst die Richtung, in der alle in die Fläche w × h passen. */
-  function layout(n, x, y, r, w, h, size = SIZE) {
+     Bevorzugt in Richtung first (Standard oben), sonst die Richtung, in der alle in die Fläche w × h passen. */
+  function layout(n, x, y, r, w, h, size = SIZE, first = -Math.PI / 2) {
     const fits = (p) => p[0] - size / 2 >= EDGE && p[0] + size / 2 <= w - EDGE && p[1] - size / 2 >= EDGE && p[1] + size / 2 <= h - EDGE;
     const spot = (rad, mid, step) => Array.from({ length: n }, (_, i) => {
       const a = mid + (i - (n - 1) / 2) * step;
@@ -21,7 +21,7 @@
       const step = Math.min(2 * Math.asin(Math.min(1, (size + GAP) / (2 * rad))), (2 * Math.PI) / n);
       for (let k = 0; k < 24; k++) {
         /* oben zuerst, dann abwechselnd links und rechts davon */
-        const mid = -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+        const mid = first + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
         const pts = spot(rad, mid, step);
         const inside = pts.filter(fits).length;
         if (inside === n) return pts;
@@ -60,7 +60,7 @@
     return {
       el,
       /* Zeigt die Aktionen um den Punkt (x, y) in Punkten der Werkbank, r: Abstand vom Teil */
-      show(actions, x, y, r) {
+      show(actions, x, y, r, first) {
         const k = actions.map((a) => a.id + ':' + (a.icon || '') + ':' + (a.short || a.label)).join('|');
         if (k !== key) { build(actions); key = k; at = null; }
         actions.forEach((a, i) => {
@@ -69,10 +69,10 @@
         });
         const w = host.clientWidth, hh = host.clientHeight;
         const size = buttons[0] ? buttons[0].offsetWidth || SIZE : SIZE;
-        const where = [x, y, r, w, hh, actions.length].map((v) => Math.round(v)).join(',');
+        const where = [x, y, r, w, hh, actions.length, first || 0].map((v) => Math.round(v)).join(',');
         if (where !== at) {
           at = where;
-          layout(actions.length, x, y, r, w, hh, size).forEach(([px, py], i) => {
+          layout(actions.length, x, y, r, w, hh, size, first).forEach(([px, py], i) => {
             buttons[i].style.transform = `translate(${px - size / 2}px, ${py - size / 2}px)`;
           });
         }

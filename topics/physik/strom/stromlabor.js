@@ -1,6 +1,6 @@
 /* Unterthema: Physik › Strom › Stromlabor
-   Eine 2D-Werkbank: Batterie, Lampe, Schalter und Kabel aus dem Inventar
-   aufs Gitter ziehen. Die Rechnung steckt in js/engine/circuit.js. */
+   Eine 2D-Werkbank: Batterie, Lampe und Schalter aus dem Inventar
+   aufs Brett ziehen, dann Kabel von Anschlusspunkt zu Anschlusspunkt ziehen. Die Rechnung steckt in js/engine/circuit.js. */
 (function (WW) {
   'use strict';
   const { node, geo, models, kit } = WW;
@@ -23,19 +23,19 @@
 
   /* ---------- Texte ---------- */
   const INFO = {
-    leer: 'Zieh <b>Batterie</b>, <b>Lampe</b> und <b>Kabel</b> aus dem Inventar aufs Gitter. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Wegräumen</b>.',
+    leer: 'Zieh <b>Batterie</b>, <b>Lampe</b> und <b>Schalter</b> aufs Brett. Zieh dann mit dem Finger von einem <b>Anschlusspunkt</b> (●) zum nächsten: So entsteht ein <b>Kabel</b>.',
     batterie: 'Die <b>Batterie</b> schiebt den Strom an. Sie hat einen <b>Pluspol (+)</b> und einen <b>Minuspol (−)</b>. Ohne Batterie fließt kein Strom.',
     lampe: 'Die <b>Lampe</b> leuchtet, wenn Strom durch sie fließt. Sie braucht einen Weg hin und einen Weg zurück zur Batterie.',
     schalter: 'Der <b>Schalter</b> macht den Weg auf oder zu. Tippe ihn an, dann geht er an oder aus.',
-    kabel: 'Ein <b>Kabel</b> leitet den Strom weiter. Dreh es, bis es zum nächsten Teil passt.',
-    ecke: 'Die <b>Kabel-Ecke</b> führt den Strom um die Ecke. Dreh sie, bis sie passt.',
     klammer: 'Eine <b>Büroklammer</b> besteht aus Metall. Metall ist ein <b>Leiter</b>: Der Strom kommt durch.',
     gummi: 'Gummi ist ein <b>Nichtleiter</b>: Der Strom kommt nicht durch. Darum sind Kabel mit Gummi umhüllt.',
+    kabel: 'Ein <b>Kabel</b> leitet den Strom von einem Anschlusspunkt zum anderen. Zieh sein Ende woanders hin, oder räume es weg.',
   };
-  const NAMES = { leer: 'Stromlabor' };
+  const NAMES = { leer: 'Stromlabor', kabel: 'Kabel' };
   const MESSAGE = {
     keine: 'Du brauchst eine <b>Batterie</b>. Ohne sie fließt kein Strom.',
-    offen: 'Der Kreis ist noch <b>offen</b>: Irgendwo fehlt ein Stück. Der Strom braucht einen Weg im Kreis zurück zur Batterie.',
+    start: 'Zieh ein Kabel: Berühre einen <b>Anschlusspunkt</b> (●) und zieh zu einem anderen Teil.',
+    offen: 'Der Kreis ist noch <b>offen</b>: Der Strom braucht einen Weg im Kreis zurück zur Batterie, vom <b>Plus</b> zum <b>Minus</b>.',
     schalter: 'Der <b>Schalter</b> ist aus. Der Weg ist unterbrochen. Tippe den Schalter an!',
     gummi: '<b>Radiergummi</b> ist ein Nichtleiter. Der Strom kommt nicht durch.',
     gegeneinander: 'Die Batterien schieben <b>gegeneinander</b>. Dreh eine um, dann ziehen sie zusammen.',
@@ -47,62 +47,97 @@
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
-  const CELL = 90;
   const WIRE = '#b07a48', LIVE = '#ffd27a';
+  const BODY = 38;  /* halbe Länge des Teils, danach folgt der Anschlussdraht */
 
-  /* Ein Teil mittig bei (x, y). live: Strom fließt, glow: Helligkeit der Lampe */
-  function drawPart(ctx, p, x, y, live, glow, size = CELL) {
-    const C = WW.circuit, kind = C.KINDS[p.kind], t = C.terms(p), half = size / 2;
-    const edge = (d) => [x + C.DX[d] * half, y + C.DY[d] * half];
+  /* Kabel als Kurve von Punkt a (Richtung da) nach b (Richtung db oder frei) */
+  function curve(a, da, b, db) {
+    const C = WW.circuit, dist = Math.hypot(b[0] - a[0], b[1] - a[1]), k = WW.clamp(dist * 0.45, 30, 120);
+    const c1 = [a[0] + C.DX[da] * k, a[1] + C.DY[da] * k];
+    const c2 = db === null ? b : [b[0] + C.DX[db] * k, b[1] + C.DY[db] * k];
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, u = 1 - t;
+      pts.push([
+        u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0],
+        u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1],
+      ]);
+    }
+    return pts;
+  }
+  function wirePts(w) {
+    const C = WW.circuit, [pa, ia] = w.a, [pb, ib] = w.b;
+    return curve(C.pos(pa, ia), C.dir(pa, ia), C.pos(pb, ib), C.dir(pb, ib));
+  }
+  function strokeLine(ctx, pts, live) {
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
-    /* Draht durch das Teil */
     ctx.beginPath();
-    ctx.moveTo(...edge(t[0])); ctx.lineTo(x, y); ctx.lineTo(...edge(t[1]));
-    const wire = p.kind === 'klammer' ? '#c9d3dd' : WIRE;
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 11; ctx.stroke();
-    if (live) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = LIVE; ctx.globalAlpha = 0.25; ctx.lineWidth = 16; ctx.stroke(); ctx.restore(); }
-    ctx.strokeStyle = live ? LIVE : wire; ctx.lineWidth = 6; ctx.stroke();
-    if (kind.shape === 'ecke') { ctx.restore(); return; }
-    ctx.translate(x, y);
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 10; ctx.stroke();
+    if (live) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = LIVE; ctx.globalAlpha = 0.25; ctx.lineWidth = 15; ctx.stroke(); ctx.restore(); }
+    ctx.strokeStyle = live ? LIVE : WIRE; ctx.lineWidth = 5.5; ctx.stroke();
+    ctx.restore();
+  }
+
+  /* Ein Teil mittig bei (p.x, p.y), gedreht. live: Strom fließt, glow: Helligkeit der Lampe.
+     ports: Anschlusspunkte mitzeichnen (nicht im Inventarbild). */
+  function drawPart(ctx, p, live, glow, ports, hot) {
+    const C = WW.circuit;
+    ctx.save();
+    ctx.translate(p.x, p.y);
     ctx.rotate(((p.rot || 0) % 4) * Math.PI / 2);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.strokeStyle = live ? LIVE : (p.kind === 'klammer' ? '#c9d3dd' : WIRE); ctx.lineWidth = 5.5;
+    ctx.beginPath(); ctx.moveTo(-C.REACH, 0); ctx.lineTo(C.REACH, 0); ctx.stroke();
     if (p.kind === 'batterie') {
       /* Minus links, Plus rechts */
-      ctx.fillStyle = '#2f6f86'; ctx.beginPath(); ctx.roundRect(-30, -17, 34, 34, 6); ctx.fill();
-      ctx.fillStyle = '#c8752c'; ctx.beginPath(); ctx.roundRect(4, -17, 26, 34, 6); ctx.fill();
-      ctx.fillStyle = '#b8c4ce'; ctx.fillRect(30, -7, 6, 14); ctx.fillRect(-36, -5, 6, 10);
-      ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(24, 0); ctx.moveTo(18, -6); ctx.lineTo(18, 6); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-12, 0); ctx.stroke();
+      ctx.fillStyle = '#2f6f86'; ctx.beginPath(); ctx.roundRect(-34, -19, 38, 38, 7); ctx.fill();
+      ctx.fillStyle = '#c8752c'; ctx.beginPath(); ctx.roundRect(4, -19, 30, 38, 7); ctx.fill();
+      ctx.fillStyle = '#b8c4ce'; ctx.fillRect(34, -8, 6, 16); ctx.fillRect(-40, -6, 6, 12);
+      ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(27, 0); ctx.moveTo(20, -7); ctx.lineTo(20, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-25, 0); ctx.lineTo(-13, 0); ctx.stroke();
     } else if (p.kind === 'lampe') {
       const b = glow || 0;
       if (b) {
-        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 52 * Math.min(1.2, 0.7 + b * 0.5));
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 58 * Math.min(1.2, 0.7 + b * 0.5));
         g.addColorStop(0, `rgba(255, 220, 120, ${0.85 * Math.min(1, b)})`);
         g.addColorStop(1, 'rgba(255, 200, 80, 0)');
-        ctx.fillStyle = g; ctx.fillRect(-60, -60, 120, 120);
+        ctx.fillStyle = g; ctx.fillRect(-70, -70, 140, 140);
       }
       ctx.fillStyle = b ? `rgba(255, 238, 170, ${0.45 + 0.4 * Math.min(1, b)})` : 'rgba(200, 236, 255, 0.28)';
       ctx.strokeStyle = 'rgba(214, 244, 255, 0.9)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, 0, 23, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = b ? '#fff6c8' : '#9a8a60'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-14, 6); ctx.lineTo(-7, -7); ctx.lineTo(0, 6); ctx.lineTo(7, -7); ctx.lineTo(14, 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-16, 7); ctx.lineTo(-8, -8); ctx.lineTo(0, 7); ctx.lineTo(8, -8); ctx.lineTo(16, 7); ctx.stroke();
     } else if (p.kind === 'schalter') {
-      ctx.fillStyle = '#4a4e5a'; ctx.beginPath(); ctx.roundRect(-26, 2, 52, 14, 5); ctx.fill();
+      ctx.fillStyle = '#4a4e5a'; ctx.beginPath(); ctx.roundRect(-30, 3, 60, 15, 5); ctx.fill();
       ctx.fillStyle = '#d8e0e8';
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 20, -2, 5, 0, TAU); ctx.fill(); }
-      ctx.strokeStyle = p.on ? '#ffd27a' : '#e8eef4'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(-20, -2); ctx.lineTo(p.on ? 20 : 14, p.on ? -2 : -22); ctx.stroke();
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 24, -1, 5.5, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = p.on ? LIVE : '#e8eef4'; ctx.lineWidth = 6.5;
+      ctx.beginPath(); ctx.moveTo(-24, -1); ctx.lineTo(p.on ? 24 : 17, p.on ? -1 : -24); ctx.stroke();
     } else if (p.kind === 'gummi') {
       ctx.fillStyle = '#ee8fa8'; ctx.strokeStyle = '#ffd0dc'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(-26, -16, 52, 32, 8); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#5a6c9a'; ctx.beginPath(); ctx.roundRect(10, -16, 16, 32, [0, 8, 8, 0]); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-30, -18, 60, 36, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5a6c9a'; ctx.beginPath(); ctx.roundRect(12, -18, 18, 36, [0, 9, 9, 0]); ctx.fill();
     } else if (p.kind === 'klammer') {
-      ctx.strokeStyle = '#e4ecf4'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.roundRect(-24, -11, 48, 22, 11); ctx.stroke();
-      ctx.beginPath(); ctx.roundRect(-16, -5, 34, 10, 5); ctx.stroke();
+      ctx.strokeStyle = '#e4ecf4'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(-28, -12, 56, 24, 12); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(-18, -6, 40, 12, 6); ctx.stroke();
     }
     ctx.restore();
+    if (ports) {
+      for (const i of [0, 1]) {
+        const [x, y] = C.pos(p, i), on = hot && hot.part === p && hot.idx === i;
+        ctx.save();
+        ctx.fillStyle = on ? '#ffffff' : '#ffc34d';
+        ctx.strokeStyle = '#2c1a00'; ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#ffc34d'; ctx.shadowBlur = on ? 22 : 10;
+        ctx.beginPath(); ctx.arc(x, y, on ? 11 : 8.5, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
 
   /* Wandernde Punkte zeigen die Stromrichtung (Plus nach Minus). */
@@ -112,17 +147,26 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = '#fff2c0';
     for (const l of res.loops) {
-      if (l.state !== 'fliesst' || !l.cells) continue;
-      const pts = l.cells;
-      let len = 0;
+      if (l.state !== 'fliesst') continue;
+      /* Weg als Linienzug: Anschluss → Mitte → Anschluss → Kabel → … */
+      const pts = [];
+      l.path.forEach((s, i) => {
+        pts.push(C.pos(s.part, s.entry), [s.part.x, s.part.y], C.pos(s.part, s.exit));
+        if (s.wire) {
+          const w = wirePts(s.wire), forward = s.wire.a[0] === s.part && s.wire.a[1] === s.exit;
+          pts.push(...(forward ? w : w.slice().reverse()));
+        }
+      });
       const seg = [];
+      let len = 0;
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i], b = pts[(i + 1) % pts.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        seg.push([a, b, d, len]); len += d;
+        if (d > 0) { seg.push([a, b, d, len]); len += d; }
       }
-      const gap = 44, dir = l.reversed ? -1 : 1, phase = calm ? 0 : (time * 70 * dir % gap + gap) % gap;
+      if (!seg.length) continue;
+      const gap = 46, dir = l.reversed ? -1 : 1, phase = calm ? 0 : ((time * 70 * dir) % gap + gap) % gap;
       for (let s = phase; s < len; s += gap) {
-        const q = seg.find((e) => s < e[3] + e[2]) || seg[seg.length - 1], k = (s - q[3]) / (q[2] || 1);
+        const q = seg.find((e) => s < e[3] + e[2]) || seg[seg.length - 1], k = (s - q[3]) / q[2];
         ctx.globalAlpha = 0.95;
         ctx.beginPath();
         ctx.arc(q[0][0] + (q[1][0] - q[0][0]) * k, q[0][1] + (q[1][1] - q[0][1]) * k, 3.4, 0, TAU);
@@ -138,19 +182,34 @@
     c.width = c.height = size * ratio;
     c.style.width = c.style.height = size + 'px';
     const ctx = c.getContext('2d');
-    const k = ratio * size / 110;
+    const k = ratio * size / 120;
     ctx.scale(k, k);
-    drawPart(ctx, { kind, rot: 0, on: kind === 'schalter' }, 55, 55, false, 0, 100);
+    drawPart(ctx, { kind, x: 60, y: 60, rot: 0, on: kind === 'schalter' }, false, 0, false);
     return c;
+  }
+
+  /* Liegt der Punkt auf dem Teil? (Rechteck um die Mitte, mit dem Teil gedreht) */
+  function onPart(p, pt) {
+    const a = -((p.rot || 0) % 4) * Math.PI / 2, dx = pt[0] - p.x, dy = pt[1] - p.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    return Math.abs(lx) <= BODY + 4 && Math.abs(ly) <= 32;
+  }
+  function nearPoly(pts, pt, r) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], ex = b[0] - a[0], ey = b[1] - a[1];
+      const k = WW.clamp(((pt[0] - a[0]) * ex + (pt[1] - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+      if (Math.hypot(pt[0] - a[0] - ex * k, pt[1] - a[1] - ey * k) < r) return true;
+    }
+    return false;
   }
 
   /* ---------- Die Werkbank ---------- */
   function play(root, { h, speak, voice }) {
     const C = WW.circuit;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const parts = [];
-    let selected = null, view = [0, 0, 1, 1], scale = 1, grid = { cols: 7, rows: 5, ox: 0, oy: 0 };
-    let res = { loops: [], live: new Map() }, dirty = true, started = false;
+    const parts = [], wires = [];
+    let selected = null, view = [0, 0, 1, 1], scale = 1, hot = null;
+    let res = { loops: [], live: new Map(), liveWires: new Set() }, dirty = true, started = false;
 
     const canvas = h('canvas', { class: 'bench-canvas', 'aria-label': 'Werkbank für den Stromkreis' });
     const ctx = canvas.getContext('2d');
@@ -160,13 +219,13 @@
     for (const [id, k] of Object.entries(C.KINDS)) (groups[k.group] = groups[k.group] || []).push(id);
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
-      h('p', { class: 'note' }, 'Ins Gitter ziehen oder antippen'),
+      h('p', { class: 'note' }, 'Aufs Brett ziehen oder antippen'),
       ...Object.entries(groups).map(([name, ids]) => h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: C.KINDS[id].title }, icon(id), h('span', {}, C.KINDS[id].title));
           b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
-            root, button: b, target: bench, picture: icon(id, Math.round(CELL * scale)),
+            root, button: b, target: bench, picture: icon(id, Math.round(120 * scale)),
             drop: (at) => drop(id, at && toWorld({ clientX: at[0], clientY: at[1] })),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) drop(id, null); });
@@ -176,15 +235,17 @@
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; select(null); changed(); } }, '↺ Alles wegräumen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
+    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles wegräumen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text, status),
       h('div', { class: 'tools' }, read, voice && voice(), clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
+    const isWire = (o) => !!o && !!o.a;
     function actions(o) {
+      if (isWire(o)) return [{ id: 'weg', icon: '🗑', label: 'Kabel wegräumen', short: 'Weg', run: () => takeWire(o) }];
       const list = [
         { id: 'links', icon: '⟲', label: 'Nach links drehen', short: 'Links', run: () => turn(-1) },
         { id: 'rechts', icon: '⟳', label: 'Nach rechts drehen', short: 'Rechts', run: () => turn(1) },
@@ -197,9 +258,9 @@
 
     function explain() {
       const m = C.main(res);
-      const hasBattery = parts.some((p) => p.kind === 'batterie');
       let s = '';
-      if (!hasBattery) s = MESSAGE.keine;
+      if (!parts.some((p) => p.kind === 'batterie')) s = MESSAGE.keine;
+      else if (!wires.length) s = MESSAGE.start;
       else if (!m || m.state === 'offen') s = MESSAGE.offen;
       else if (m.state === 'gegeneinander') s = MESSAGE.gegeneinander;
       else if (m.state === 'gesperrt') s = m.blockers.some((p) => p.kind === 'schalter') ? MESSAGE.schalter : MESSAGE.gummi;
@@ -212,7 +273,7 @@
       if (status.innerHTML !== s) status.innerHTML = s;
     }
     function refresh() {
-      const kind = selected ? selected.kind : 'leer';
+      const kind = selected ? (isWire(selected) ? 'kabel' : selected.kind) : 'leer';
       const name = NAMES[kind] || C.KINDS[kind].title;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
@@ -220,29 +281,28 @@
     }
     function changed() { dirty = true; refresh(); }
     function select(o) { selected = o; refresh(); }
-    function turn(n) { if (selected) { selected.rot = ((selected.rot || 0) + n + 4) % 4; changed(); } }
-    function take(o) { parts.splice(parts.indexOf(o), 1); if (selected === o) select(null); changed(); }
-
-    /* Gitter */
-    const cellAt = (p) => [Math.floor((p[0] - grid.ox) / CELL), Math.floor((p[1] - grid.oy) / CELL)];
-    const centre = (c, r) => [grid.ox + (c + 0.5) * CELL, grid.oy + (r + 0.5) * CELL];
-    const find = (c, r, skip) => parts.find((p) => p !== skip && p.col === c && p.row === r);
-    /* Nächstes freies Feld zu (c, r) */
-    function nearestFree(c, r, skip) {
-      let best = null;
-      for (let rr = 0; rr < grid.rows; rr++) for (let cc = 0; cc < grid.cols; cc++) {
-        if (find(cc, rr, skip)) continue;
-        const d = Math.hypot(cc - c, rr - r);
-        if (!best || d < best[0]) best = [d, cc, rr];
-      }
-      return best && [best[1], best[2]];
+    function turn(n) { if (selected && !isWire(selected)) { selected.rot = ((selected.rot || 0) + n + 4) % 4; changed(); } }
+    function takeWire(w) { wires.splice(wires.indexOf(w), 1); if (selected === w) select(null); changed(); }
+    function take(o) {
+      parts.splice(parts.indexOf(o), 1);
+      for (const w of wires.slice()) if (w.a[0] === o || w.b[0] === o) wires.splice(wires.indexOf(w), 1);
+      if (selected === o) select(null);
+      changed();
     }
+    const keep = (o) => { o.x = WW.clamp(o.x, 70, view[2] - 70); o.y = WW.clamp(o.y, 60, view[3] - 60); };
+    const wireAt = (p, i) => wires.find((w) => (w.a[0] === p && w.a[1] === i) || (w.b[0] === p && w.b[1] === i));
+
+    /* Neues Teil aufs Brett legen. Ohne Ort: erster freier Platz. */
     function drop(kind, at) {
-      const o = { kind, col: 0, row: 0, rot: 0, on: false };
-      const [c, r] = at ? cellAt(at) : [Math.floor(grid.cols / 2), Math.floor(grid.rows / 2)];
-      const spot = nearestFree(WW.clamp(c, 0, grid.cols - 1), WW.clamp(r, 0, grid.rows - 1), null);
-      if (!spot) return;
-      [o.col, o.row] = spot;
+      const o = { kind, x: 0, y: 0, rot: 0, on: false };
+      if (at) [o.x, o.y] = at;
+      else {
+        const spots = [];
+        for (let y = view[3] / 2 - 120; y < view[3]; y += 130) for (let x = 120; x < view[2]; x += 170) spots.push([x, y]);
+        const free = ([x, y]) => x > 70 && y > 60 && x < view[2] - 70 && y < view[3] - 60 && parts.every((b) => Math.hypot(b.x - x, b.y - y) > 120);
+        [o.x, o.y] = spots.find(free) || [view[2] / 2, view[3] / 2];
+      }
+      keep(o);
       parts.push(o);
       select(o);
       changed();
@@ -251,42 +311,79 @@
       const r = canvas.getBoundingClientRect();
       return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale];
     };
+    /* Anschlusspunkt nahe bei pt; frei = nur unbelegte, ohne = Teil überspringen */
+    function portAt(pt, r, { free, without } = {}) {
+      let best = null;
+      for (const p of parts) {
+        if (p === without) continue;
+        for (const i of [0, 1]) {
+          if (free && wireAt(p, i)) continue;
+          const q = C.pos(p, i), d = Math.hypot(q[0] - pt[0], q[1] - pt[1]);
+          if (d < r && (!best || d < best.d)) best = { part: p, idx: i, d };
+        }
+      }
+      return best;
+    }
 
-    /* Auf der Werkbank: antippen, verschieben, ins Inventar legen */
+    /* Auf der Werkbank: Kabel ziehen, Teile verschieben, antippen */
     let drag = null;
     canvas.addEventListener('pointerdown', (e) => {
-      const [c, r] = cellAt(toWorld(e));
-      const o = find(c, r, null);
-      select(o || null);
+      const pt = toWorld(e), id = e.pointerId;
+      const port = portAt(pt, 26);
+      if (port) {
+        const old = wireAt(port.part, port.idx);
+        let from = { part: port.part, idx: port.idx };
+        /* Belegter Anschluss: das Kabel wird abgezogen, man hält das andere Ende */
+        if (old) { from = old.a[0] === port.part && old.a[1] === port.idx ? { part: old.b[0], idx: old.b[1] } : { part: old.a[0], idx: old.a[1] }; wires.splice(wires.indexOf(old), 1); }
+        drag = { mode: 'wire', from, id, at: pt };
+        select(null);
+        canvas.setPointerCapture(id);
+        changed();
+        return;
+      }
+      const o = [...parts].reverse().find((x) => onPart(x, pt));
       if (o) {
-        drag = { obj: o, id: e.pointerId, from: toWorld(e), at: toWorld(e), moved: false };
-        canvas.setPointerCapture(e.pointerId);
+        select(o);
+        drag = { mode: 'move', obj: o, id, dx: o.x - pt[0], dy: o.y - pt[1], from: pt, moved: false };
+        canvas.setPointerCapture(id);
+      } else {
+        select(wires.find((w) => nearPoly(wirePts(w), pt, 14)) || null);
       }
       dirty = true;
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      drag.at = toWorld(e);
-      if (!drag.moved && Math.hypot(drag.at[0] - drag.from[0], drag.at[1] - drag.from[1]) > 8) drag.moved = true;
-      inventory.classList.toggle('target', drag.moved && WW.lab.over(inventory, e));
+      const pt = toWorld(e);
+      if (!drag || drag.id !== e.pointerId) {
+        /* Zeiger über einem Anschlusspunkt: leuchtet */
+        const p = !drag && e.pointerType === 'mouse' ? portAt(pt, 22) : null;
+        if ((p && p.part) !== (hot && hot.part) || (p && hot && p.idx !== hot.idx)) hot = p;
+        return;
+      }
+      drag.at = pt;
+      if (drag.mode === 'wire') hot = portAt(pt, 36, { free: true, without: drag.from.part });
+      else {
+        if (!drag.moved && Math.hypot(pt[0] - drag.from[0], pt[1] - drag.from[1]) > 8) drag.moved = true;
+        if (drag.moved) { drag.obj.x = pt[0] + drag.dx; drag.obj.y = pt[1] + drag.dy; keep(drag.obj); }
+        inventory.classList.toggle('target', drag.moved && WW.lab.over(inventory, e));
+      }
       dirty = true;
     });
     const release = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      const o = drag.obj;
-      if (!drag.moved) { if (o.kind === 'schalter') o.on = !o.on; }
-      else if (e.type !== 'pointercancel' && WW.lab.over(inventory, e)) take(o);
-      else if (e.type !== 'pointercancel') {
-        const [c, r] = cellAt(drag.at);
-        const spot = nearestFree(WW.clamp(c, 0, grid.cols - 1), WW.clamp(r, 0, grid.rows - 1), o);
-        if (spot) [o.col, o.row] = spot;
-      }
+      const cancel = e.type === 'pointercancel';
+      if (drag.mode === 'wire') {
+        if (hot && !cancel) { const w = { a: [drag.from.part, drag.from.idx], b: [hot.part, hot.idx] }; wires.push(w); select(w); }
+        hot = null;
+      } else if (!drag.moved) {
+        if (drag.obj.kind === 'schalter') drag.obj.on = !drag.obj.on;
+      } else if (!cancel && WW.lab.over(inventory, e)) take(drag.obj);
       inventory.classList.remove('target');
       drag = null;
       changed();
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('pointerleave', () => { if (!drag) hot = null; });
 
     function resize() {
       const r = canvas.getBoundingClientRect();
@@ -297,38 +394,16 @@
         canvas.width = w; canvas.height = hh;
         scale = Math.min(1, r.width / 700, r.height / 480);
         view = [0, 0, r.width / scale, r.height / scale];
-        const cols = Math.max(3, Math.floor(view[2] / CELL)), rows = Math.max(3, Math.floor(view[3] / CELL));
-        grid = { cols, rows, ox: (view[2] - cols * CELL) / 2, oy: (view[3] - rows * CELL) / 2 };
         if (!started) {
           started = true;
-          const mid = Math.floor(rows / 2), c0 = Math.max(0, Math.floor(cols / 2) - 2);
-          parts.push({ kind: 'batterie', col: c0, row: mid, rot: 0 }, { kind: 'lampe', col: c0 + 3, row: mid, rot: 0 });
+          parts.push({ kind: 'batterie', x: view[2] * 0.28, y: view[3] * 0.5, rot: 0 }, { kind: 'lampe', x: view[2] * 0.72, y: view[3] * 0.5, rot: 0 });
           refresh();
         }
-        /* Teile, die nicht mehr aufs Gitter passen, rücken ein */
-        for (const p of parts) {
-          if (p.col >= cols || p.row >= rows) {
-            const s = nearestFree(Math.min(p.col, cols - 1), Math.min(p.row, rows - 1), p);
-            if (s) [p.col, p.row] = s;
-          }
-        }
+        parts.forEach(keep);
         dirty = true;
       }
       ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
       return true;
-    }
-
-    /* Mittelpunkte der Felder entlang eines Kreises, für die laufenden Punkte */
-    function addCells() {
-      for (const l of res.loops) {
-        if (l.state !== 'fliesst') continue;
-        const pts = [];
-        for (const s of l.path) {
-          const [cx, cy] = centre(s.part.col, s.part.row);
-          pts.push([cx + C.DX[s.entry] * CELL / 2, cy + C.DY[s.entry] * CELL / 2], [cx, cy]);
-        }
-        l.cells = pts;
-      }
     }
 
     let time = 0, last = performance.now();
@@ -338,39 +413,40 @@
       time += Math.min(0.1, (now - last) / 1000);
       last = now;
       if (!resize()) return;
-      if (dirty) {
-        res = C.analyze(parts.filter((p) => !(drag && drag.moved && p === drag.obj)));
-        addCells();
-        explain();
-        dirty = false;
-      }
+      const moving = drag && drag.mode === 'move' && drag.moved ? drag.obj : null;
+      if (dirty) { res = C.analyze(parts.filter((p) => p !== moving), wires); explain(); dirty = false; }
       ctx.clearRect(0, 0, view[2], view[3]);
-      /* Gitter */
-      ctx.strokeStyle = 'rgba(160, 205, 255, 0.14)';
-      ctx.lineWidth = 1;
-      for (let c = 0; c <= grid.cols; c++) { ctx.beginPath(); ctx.moveTo(grid.ox + c * CELL, grid.oy); ctx.lineTo(grid.ox + c * CELL, grid.oy + grid.rows * CELL); ctx.stroke(); }
-      for (let r = 0; r <= grid.rows; r++) { ctx.beginPath(); ctx.moveTo(grid.ox, grid.oy + r * CELL); ctx.lineTo(grid.ox + grid.cols * CELL, grid.oy + r * CELL); ctx.stroke(); }
-      const moving = drag && drag.moved ? drag.obj : null;
-      for (const p of parts) if (p !== moving) { const [x, y] = centre(p.col, p.row); drawPart(ctx, p, x, y, res.live.has(p), res.live.get(p) || 0); }
-      drawFlow(ctx, res, time, calm);
-      if (moving) {
-        const [c, r] = cellAt(drag.at), spot = nearestFree(WW.clamp(c, 0, grid.cols - 1), WW.clamp(r, 0, grid.rows - 1), moving);
-        if (spot) {
-          const [x, y] = centre(spot[0], spot[1]);
-          ctx.strokeStyle = 'rgba(255, 195, 77, 0.9)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 2.5;
-          ctx.strokeRect(x - CELL / 2 + 3, y - CELL / 2 + 3, CELL - 6, CELL - 6); ctx.setLineDash([]);
-        }
-        ctx.globalAlpha = 0.9;
-        drawPart(ctx, moving, drag.at[0], drag.at[1], false, 0);
-        ctx.globalAlpha = 1;
-      } else if (selected) {
-        const [x, y] = centre(selected.col, selected.row);
-        ctx.strokeStyle = 'rgba(255, 195, 77, 0.95)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 2.5;
-        ctx.strokeRect(x - CELL / 2 + 3, y - CELL / 2 + 3, CELL - 6, CELL - 6); ctx.setLineDash([]);
+      /* Punkteraster */
+      ctx.fillStyle = 'rgba(160, 205, 255, 0.16)';
+      for (let x = 25; x < view[2]; x += 50) for (let y = 25; y < view[3]; y += 50) ctx.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
+      for (const w of wires) {
+        const pts = wirePts(w);
+        if (w === selected) { ctx.save(); ctx.strokeStyle = 'rgba(255, 195, 77, 0.9)'; ctx.setLineDash([2, 10]); ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.restore(); }
+        strokeLine(ctx, pts, res.liveWires.has(w));
       }
-      if (selected && !moving && !drag) {
-        const [x, y] = centre(selected.col, selected.row);
-        ring.show(actions(selected), x * scale, y * scale, CELL * scale / 2 + 46);
+      for (const p of parts) drawPart(ctx, p, res.live.has(p), res.live.get(p) || 0, true, hot);
+      drawFlow(ctx, res, time, calm);
+      if (drag && drag.mode === 'wire') {
+        const f = drag.from, end = hot ? C.pos(hot.part, hot.idx) : drag.at;
+        strokeLine(ctx, curve(C.pos(f.part, f.idx), C.dir(f.part, f.idx), end, hot ? C.dir(hot.part, hot.idx) : null), false);
+        drawPart(ctx, f.part, res.live.has(f.part), res.live.get(f.part) || 0, true, hot || f);
+      }
+      if (selected && !isWire(selected)) {
+        ctx.save();
+        ctx.translate(selected.x, selected.y);
+        ctx.rotate(((selected.rot || 0) % 4) * Math.PI / 2);
+        ctx.strokeStyle = 'rgba(255, 195, 77, 0.95)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(-BODY - 8, -38, 2 * BODY + 16, 76, 14); ctx.stroke();
+        ctx.restore();
+      }
+      if (selected && !moving && !(drag && drag.mode === 'wire')) {
+        if (isWire(selected)) {
+          const pts = wirePts(selected), m = pts[Math.floor(pts.length / 2)];
+          ring.show(actions(selected), m[0] * scale, m[1] * scale, 50);
+        } else {
+          const vertical = (selected.rot || 0) % 2 === 1;
+          ring.show(actions(selected), selected.x * scale, selected.y * scale, (C.REACH + 6) * scale + 40, vertical ? 0 : -Math.PI / 2);
+        }
       } else ring.hide();
     }
     refresh();
@@ -378,6 +454,7 @@
 
     return (key) => {
       if (!selected) return;
+      if (isWire(selected)) { if (key === 'Delete' || key === 'Backspace') takeWire(selected); return; }
       if (key === 'ArrowLeft') turn(-1);
       if (key === 'ArrowRight') turn(1);
       if (key === 'Delete' || key === 'Backspace') take(selected);

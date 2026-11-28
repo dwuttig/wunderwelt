@@ -135,36 +135,48 @@ if (WW.speech) {
 /* Stromlabor: Wann fließt Strom? */
 if (WW.circuit) {
   const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor: ' + name); };
-  /* Ein Rechteck: Batterie oben, Lampe rechts, Schalter links */
-  const ring = (change = {}) => [
-    { kind: 'batterie', col: 1, row: 0, rot: 0 }, { kind: 'kabel', col: 2, row: 0, rot: 0 },
-    { kind: 'ecke', col: 3, row: 0, rot: 1 }, { kind: 'lampe', col: 3, row: 1, rot: 1 },
-    { kind: 'ecke', col: 3, row: 2, rot: 2 }, { kind: 'kabel', col: 2, row: 2, rot: 0 },
-    { kind: 'kabel', col: 1, row: 2, rot: 0 }, { kind: 'ecke', col: 0, row: 2, rot: 3 },
-    { kind: 'schalter', col: 0, row: 1, rot: 1, on: true }, { kind: 'ecke', col: 0, row: 0, rot: 0 },
-  ].map((p) => ({ ...p, ...(change[p.kind + p.col + p.row] || {}) }));
+  /* Batterie, Schalter und Lampe in einer Reihe, drei Kabel im Kreis */
+  const build = (change = {}) => {
+    const P = {
+      bat: { kind: 'batterie', x: 100, y: 100, rot: 0 }, lamp: { kind: 'lampe', x: 400, y: 100, rot: 0 },
+      sw: { kind: 'schalter', x: 250, y: 300, rot: 0, on: true },
+    };
+    for (const [k, v] of Object.entries(change)) if (P[k]) Object.assign(P[k], v);
+    const W = [
+      { a: [P.bat, 1], b: [P.lamp, 0] },   /* Plus → Lampe */
+      { a: [P.lamp, 1], b: [P.sw, 1] },    /* Lampe → Schalter */
+      { a: [P.sw, 0], b: [P.bat, 0] },     /* Schalter → Minus */
+    ];
+    return { P, W, parts: Object.values(P) };
+  };
   const lampLight = (r) => [...r.live.entries()].filter(([p]) => p.kind === 'lampe').map(([, v]) => v)[0];
-  let r = C.analyze(ring());
-  expect('geschlossener Kreis fließt', r.loops.length === 1 && r.loops[0].state === 'fliesst' && r.live.size === 10);
+  let t = build(), r = C.analyze(t.parts, t.W);
+  expect('geschlossener Kreis fließt', r.loops.length === 1 && r.loops[0].state === 'fliesst' && r.live.size === 3 && r.liveWires.size === 3);
   expect('Lampe leuchtet', lampLight(r) === 1);
-  r = C.analyze(ring({ schalter01: { on: false } }));
-  expect('offener Schalter sperrt', r.loops[0].state === 'gesperrt' && r.live.size === 0 && lampLight(r) === undefined);
-  r = C.analyze(ring({ kabel20: { kind: 'gummi' } }));
+  t = build({ sw: { on: false } }); r = C.analyze(t.parts, t.W);
+  expect('Schalter aus sperrt', r.loops[0].state === 'gesperrt' && r.live.size === 0 && lampLight(r) === undefined);
+  t = build({ sw: { kind: 'gummi' } }); r = C.analyze(t.parts, t.W);
   expect('Gummi sperrt', r.loops[0].state === 'gesperrt');
-  r = C.analyze(ring({ kabel20: { kind: 'klammer' } }));
+  t = build({ sw: { kind: 'klammer' } }); r = C.analyze(t.parts, t.W);
   expect('Büroklammer leitet', r.loops[0].state === 'fliesst');
-  r = C.analyze(ring().filter((p) => !(p.col === 1 && p.row === 2)));
-  expect('Lücke macht den Kreis offen', r.loops[0].state === 'offen' && r.live.size === 0);
-  r = C.analyze(ring({ ecke30: { rot: 2 } }));
-  expect('falsch gedrehte Ecke macht den Kreis offen', r.loops[0].state === 'offen');
-  r = C.analyze(ring({ batterie10: { rot: 2 } }));
-  expect('umgedrehte Batterie: Strom läuft andersherum', r.loops[0].state === 'fliesst' && r.loops[0].reversed === false);
-  r = C.analyze(ring({ kabel12: { kind: 'batterie', rot: 2 } }));
-  expect('zwei Batterien in einer Richtung leuchten heller', r.loops[0].state === 'fliesst' && r.loops[0].strength === 2 && lampLight(r) === 1.5);
-  r = C.analyze(ring({ kabel12: { kind: 'batterie', rot: 0 } }));
+  t = build(); r = C.analyze(t.parts, t.W.slice(0, 2));
+  expect('fehlendes Kabel: offen', r.loops[0].state === 'offen' && r.live.size === 0);
+  t = build(); t.W[0] = { a: [t.P.lamp, 0], b: [t.P.bat, 0] }; t.W[2] = { a: [t.P.sw, 0], b: [t.P.bat, 1] };
+  r = C.analyze(t.parts, t.W);
+  expect('Batterie falsch herum angeschlossen: Strom läuft andersherum', r.loops[0].state === 'fliesst' && r.loops[0].reversed === false);
+  t = build(); r = C.analyze(t.parts.filter((p) => p !== t.P.sw), t.W);
+  expect('Teil entfernt: Kabel zählen nicht mehr', r.loops[0].state === 'offen');
+  /* Zweite Batterie in den Kreis: Schalter durch Batterie ersetzen */
+  t = build({ sw: { kind: 'batterie' } }); t.W[1] = { a: [t.P.lamp, 1], b: [t.P.sw, 0] }; t.W[2] = { a: [t.P.sw, 1], b: [t.P.bat, 0] };
+  r = C.analyze(t.parts, t.W);
+  expect('zwei Batterien Plus→Minus leuchten heller', r.loops[0].state === 'fliesst' && r.loops[0].strength === 2 && lampLight(r) === 1.5);
+  t = build({ sw: { kind: 'batterie' } }); r = C.analyze(t.parts, t.W);
   expect('Batterien gegeneinander heben sich auf', r.loops[0].state === 'gegeneinander' && r.live.size === 0);
-  r = C.analyze(ring({ kabel22: { kind: 'lampe' } }));
+  /* Zwei Lampen: Schalter durch Lampe ersetzen */
+  t = build({ sw: { kind: 'lampe' } }); r = C.analyze(t.parts, t.W);
   expect('zwei Lampen leuchten schwächer', lampLight(r) === 0.5);
+  /* Anschlusspunkte drehen mit */
+  expect('Anschlusspunkte folgen der Drehung', Math.abs(C.pos({ x: 0, y: 0, rot: 1 }, 1)[1] - C.REACH) < 1e-9 && Math.abs(C.pos({ x: 0, y: 0, rot: 1 }, 0)[1] + C.REACH) < 1e-9);
   const pts = WW.lab.layout(4, 30, 30, 90, 400, 300);
   expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
 }
