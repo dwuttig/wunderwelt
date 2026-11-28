@@ -40,6 +40,8 @@
       : `Dieses <b>Ziel</b> nimmt nur <b>${ADJ[k]}</b> Licht auf. Wenn es getroffen ist, leuchtet es und zeigt ein Häkchen. Bei einer anderen Farbe zeigt es ein ✕.`;
   }
   const NAMES = { leer: 'Lichtlabor', lampe: 'Lampe' };
+  /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
+  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(WW.optics.KINDS).map((k) => k.title));
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;

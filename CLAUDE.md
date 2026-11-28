@@ -86,6 +86,12 @@ Uhrzeiten, Brüche, Formeln wie CO₂, Einheiten, Abkürzungen). Neue Schreibwei
 in Texten dort ergänzen und in `tools/check.js` einen Beispielsatz dazuschreiben.
 Über 🗣️ neben „Vorlesen“ wählt man Stimme und Tempo (gemerkt im Browser).
 
+Vorab aufgenommene Stimme: `audio/<schlüssel>.mp3` je Satz (Piper, freie
+Offline-KI-Stimme „Thorsten“), Liste in `audio/index.js`. Gibt es zu einem Satz
+keine Aufnahme, spricht die Gerätestimme. **Nach Textänderungen** neu aufnehmen:
+`python3 tools/vorlesen.py` (Anleitung oben in der Datei). Feste Sätze einer
+Werkbank mit `WW.speech.known(...)` anmelden, damit sie mit aufgenommen werden.
+
 ## Welten (Stil je Fachgebiet bzw. Thema)
 
 | Welt | Hintergrund | benutzt von |
