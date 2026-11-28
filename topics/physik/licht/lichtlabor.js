@@ -41,7 +41,8 @@
   }
   const NAMES = { leer: 'Lichtlabor', lampe: 'Lampe' };
   /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
-  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(WW.optics.KINDS).map((k) => k.title));
+  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(WW.optics.KINDS).map((k) => k.title),
+    WW.lab.riddleTexts(WW.puzzles.LEVELS, { win: '⭐ Geschafft! Jedes Ziel bekommt sein Licht.', maxTotal: 6, notes: ['Ein Ziel bekommt noch die <b>falsche Farbe</b>.'] }));
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
@@ -223,12 +224,6 @@
     const objects = [];
     let started = false;
     let lamp = null, selected = null, dirty = true, rays = [], view = [0, 0, 1, 1], scale = 1;
-    /* Rätselmodus: puzzle = { index, def, built } oder null (frei ausprobieren) */
-    let puzzle = null, hintShown = false;
-    const SAVE = 'wunderwelt-lichtlabor-raetsel';
-    const loadSolved = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || []; } catch (e) { return []; } };
-    const solvedIds = new Set(loadSolved());
-    const saveSolved = (id) => { solvedIds.add(id); try { localStorage.setItem(SAVE, JSON.stringify([...solvedIds])); } catch (e) { /* ohne Speicher geht es auch */ } };
 
     const canvas = h('canvas', { class: 'bench-canvas', 'aria-label': 'Werkbank mit Lampe und Lichtstrahl' });
     const ctx = canvas.getContext('2d');
@@ -259,27 +254,34 @@
     /* Leiste unten: was das Teil macht. Die Aktionen sitzen im Ring am Teil. */
     const title = h('h2', {});
     const text = h('p', {});
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(puzzle ? [rTitle.textContent, rText.textContent, rStatus.textContent] : [title.textContent, text.textContent], read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, ...objects.filter((o) => o.locked || (!puzzle && o === lamp))); select(null); changed(); } }, '↺ Alles Löschen');
-    const modeBtn = h('button', { class: 'ghost', onclick: () => (puzzle ? startFree() : startLevel(Math.max(0, WW.puzzles.LEVELS.findIndex((l) => !solvedIds.has(l.id))))) }, '🧩 Rätsel');
-
-    /* Rätsel: Aufgabe, Stand und die Stufen */
-    const rTitle = h('h2', {});
-    const rText = h('p', {});
-    const rStatus = h('p', { class: 'status' });
-    const hintBtn = h('button', { class: 'ghost', onclick: () => { hintShown = true; refresh(); } }, '💡 Tipp');
-    const nextBtn = h('button', { class: 'primary', onclick: () => startLevel(puzzle.index + 1) }, 'Nächstes Rätsel ➜');
-    const levelBtns = WW.puzzles.LEVELS.map((l, i) => h('button', { class: 'ghost', title: l.title, 'aria-label': 'Rätsel ' + (i + 1) + ': ' + l.title, onclick: () => startLevel(i) }, String(i + 1)));
-    const riddle = h('div', { class: 'riddle' },
-      h('div', { class: 'levels', role: 'group', 'aria-label': 'Rätsel wählen' }, ...levelBtns),
-      h('div', { class: 'task' }, rTitle, rText, rStatus),
-      h('div', { class: 'tools' }, hintBtn, nextBtn));
-    riddle.hidden = true;
     const about = h('div', { class: 'about' }, title, text);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js); rd.active = { index, def, built, won } oder null (frei) */
+    const rd = WW.lab.riddles({
+      h, id: 'lichtlabor', levels: WW.puzzles.LEVELS, bench, about,
+      win: '⭐ Geschafft! Jedes Ziel bekommt sein Licht.',
+      samples: ['Getroffen: <b>3</b> von <b>6</b>. Ein Ziel bekommt noch die <b>falsche Farbe</b>.'],
+      refresh: () => refresh(),
+      load: (def) => {
+        fitBar(); measureView();
+        const built = WW.puzzles.build(def, view[2], view[3]);
+        lamp = built.lamp;
+        objects.splice(0, objects.length, lamp, ...built.targets);
+        select(null); changed();
+        return built;
+      },
+      free: () => startFree(),
+      check: (a) => {
+        const t = a.built.targets, st = (x) => rays.targets.get(x);
+        const ok = t.filter((x) => st(x) === 'ok').length, wrong = t.filter((x) => st(x) === 'falsch').length;
+        return { done: ok === t.length, ok, total: t.length, note: wrong ? 'Ein Ziel bekommt noch die <b>falsche Farbe</b>.' : '' };
+      },
+    });
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : [title.textContent, text.textContent], read) }, '🔊 Vorlesen');
+    const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, ...objects.filter((o) => o.locked || (!rd.active && o === lamp))); select(null); changed(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      riddle,
+      rd.el,
       about,
-      h('div', { class: 'tools' }, read, voice && voice(), modeBtn, clear));
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, clear));
     const ring = WW.lab.ring(bench, h);
 
     /* Was man mit dem ausgewählten Teil tun kann */
@@ -310,21 +312,8 @@
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
       const mine = objects.filter((o) => !o.locked && o !== lamp).length;
       clear.hidden = !!selected || mine < 1;
-      clear.textContent = puzzle ? '↺ Neu starten' : '↺ Alles Löschen';
-      modeBtn.textContent = puzzle ? '🔬 Frei ausprobieren' : '🧩 Rätsel';
-      riddle.hidden = !puzzle;
-      about.hidden = !!puzzle;
-      if (puzzle) {
-        rTitle.textContent = 'Rätsel ' + (puzzle.index + 1) + ': ' + puzzle.def.title;
-        const t = puzzle.def.task + (hintShown ? ' <i>Tipp:</i> ' + puzzle.def.hint : '');
-        if (rText.innerHTML !== t) rText.innerHTML = t;
-        hintBtn.hidden = hintShown;
-        levelBtns.forEach((b, i) => {
-          b.classList.toggle('on', i === puzzle.index);
-          b.classList.toggle('done', solvedIds.has(WW.puzzles.LEVELS[i].id));
-        });
-      }
-      bench.classList.toggle('won', !!puzzle && !!puzzle.won);
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles Löschen';
+      rd.refresh();
       updateInventory();
     }
     /* Inventar: im Rätsel nur die erlaubten Teile, mit Rest-Anzahl */
@@ -332,7 +321,7 @@
       for (const { ids, el } of sections) {
         let any = false;
         for (const id of ids) {
-          const b = itemEls[id], limit = puzzle ? puzzle.def.allowed[id] || 0 : null;
+          const b = itemEls[id], limit = rd.limit(id);
           const left = limit === null ? 1 : limit - objects.filter((o) => !o.locked && o.kind === id).length;
           b.hidden = limit === 0;
           b.disabled = left <= 0;
@@ -348,15 +337,12 @@
        die Werkbank bei jedem Antippen, und die festen Rätsel-Ziele würden verrutschen. */
     function fitBar() {
       bar.style.minHeight = '';
-      const keep = [title.textContent, text.innerHTML, rText.innerHTML, rStatus.innerHTML];
+      const keep = [title.textContent, text.innerHTML];
       let max = 0;
       const tall = () => { max = Math.max(max, bar.offsetHeight); };
-      if (!puzzle) for (const k of Object.keys(INFO)) { title.textContent = NAMES[k] || optics.KINDS[k].title; text.innerHTML = INFO[k]; tall(); }
-      if (puzzle) {
-        rStatus.innerHTML = 'Getroffen: <b>3</b> von <b>6</b>. Ein Ziel bekommt noch die <b>falsche Farbe</b>.';
-        for (const l of WW.puzzles.LEVELS) { rText.innerHTML = l.task + ' <i>Tipp:</i> ' + l.hint; tall(); }
-      }
-      [title.textContent, text.innerHTML, rText.innerHTML, rStatus.innerHTML] = keep;
+      if (!rd.active) for (const k of Object.keys(INFO)) { title.textContent = NAMES[k] || optics.KINDS[k].title; text.innerHTML = INFO[k]; tall(); }
+      rd.measure(tall);
+      [title.textContent, text.innerHTML] = keep;
       bar.style.minHeight = max + 'px';
     }
     function measureView() {
@@ -371,40 +357,10 @@
     window.addEventListener('resize', onResize);
 
     function startFree() {
-      puzzle = null; hintShown = false;
       refresh(); fitBar(); measureView();
       lamp = { kind: 'lampe', x: 70, y: view[3] / 2, angle: 0, light: 'weiss', bundle: false };
       objects.splice(0, objects.length, lamp);
       select(null); changed();
-    }
-    function startLevel(i) {
-      const def = WW.puzzles.LEVELS[i];
-      if (!def) return;
-      puzzle = { index: i, def, built: null, won: false, last: i === WW.puzzles.LEVELS.length - 1 };
-      hintShown = false;
-      refresh(); fitBar(); measureView();
-      const built = puzzle.built = WW.puzzles.build(def, view[2], view[3]);
-      lamp = built.lamp;
-      objects.splice(0, objects.length, lamp, ...built.targets);
-      select(null); changed();
-    }
-    /* Prüft nach jeder Änderung, wie viele Ziele getroffen sind */
-    function judge() {
-      if (!puzzle) return;
-      const t = puzzle.built.targets, st = (x) => rays.targets.get(x);
-      const ok = t.filter((x) => st(x) === 'ok').length, wrong = t.filter((x) => st(x) === 'falsch').length;
-      puzzle.won = ok === t.length;
-      let msg;
-      if (puzzle.won) {
-        if (!solvedIds.has(puzzle.def.id)) saveSolved(puzzle.def.id);
-        msg = puzzle.last ? '🏆 Super! Du hast <b>alle Rätsel</b> gelöst!' : '⭐ Geschafft! Jedes Ziel bekommt sein Licht.';
-      } else {
-        msg = `Getroffen: <b>${ok}</b> von <b>${t.length}</b>.` + (wrong ? ' Ein Ziel bekommt noch die <b>falsche Farbe</b>.' : '');
-      }
-      if (rStatus.innerHTML !== msg) rStatus.innerHTML = msg;
-      nextBtn.hidden = !puzzle.won || puzzle.last;
-      bench.classList.toggle('won', puzzle.won);
-      levelBtns[puzzle.index].classList.toggle('done', solvedIds.has(puzzle.def.id));
     }
     function select(o) { selected = o; refresh(); }
     function turn(deg) { if (!selected || selected.locked) return; selected.angle += (deg * Math.PI) / 180; changed(); }
@@ -416,10 +372,10 @@
 
     /* Neues Teil auf die Werkbank legen. Ohne Ort: in den Strahl vor die Lampe. */
     function drop(kind, at) {
-      if (puzzle && objects.filter((x) => !x.locked && x.kind === kind).length >= (puzzle.def.allowed[kind] || 0)) return;
+      if (rd.full(kind, objects.filter((x) => !x.locked && x.kind === kind).length)) return;
       const o = { kind, x: 0, y: 0, angle: kind === 'prisma' ? 0.3 : 0 };
       if (at) [o.x, o.y] = at;
-      else if (puzzle) {
+      else if (rd.active) {
         /* Im Rätsel nicht gleich in den Strahl, sondern an den Rand: Das Kind muss selbst zielen */
         const spots = [];
         for (let y = view[3] - 90; y > 60; y -= 120) for (let x = view[2] - 110; x > 120; x -= 130) spots.push([x, y]);
@@ -524,7 +480,7 @@
       time += Math.min(0.1, (now - last) / 1000);
       last = now;
       if (!resize()) return;
-      if (dirty) { rays = optics.trace(objects, view); dirty = false; judge(); }
+      if (dirty) { rays = optics.trace(objects, view); dirty = false; rd.judge(); }
       ctx.clearRect(0, 0, view[2], view[3]);
       /* Punkteraster */
       ctx.fillStyle = 'rgba(214, 190, 255, 0.16)';

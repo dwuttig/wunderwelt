@@ -282,7 +282,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .timebar button { flex: none; min-height: 40px; padding: 6px 14px; }
 .timebar input[type="range"] { flex: 1 1 auto; min-width: 0; height: 32px; accent-color: var(--amber); touch-action: none; }
 .daylabel { flex: none; min-width: 70px; text-align: right; font-weight: 650; color: var(--amber); }
-/* Rätselbereich im Lichtlabor */
+/* Rätselbereich aller Labore (WW.lab.riddles in js/lab.js) */
 .labbar .about[hidden] { display: none; }
 .riddle { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .riddle[hidden] { display: none; }

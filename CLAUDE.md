@@ -107,11 +107,73 @@ Hause nur mit Erwachsenen zu mischen.
 
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
-oder `falsch`) und einen **Rätselmodus**: `js/engine/puzzles.js` hat die Stufen
-(`LEVELS`). Ziele und Lampe sind fest (`locked`); die Ziele werden aus einer
-Musterlösung berechnet, damit sie immer erreichbar sind. `tools/check.js` prüft
-jede Stufe (Lösung löst, leere Werkbank nicht, 8 Punkte Spielraum). Neue Stufe:
-Eintrag in `LEVELS` mit `allowed`, `make(W, H)`.
+oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
+Ziele und Lampe sind fest (`locked`), die Ziele werden aus einer Musterlösung
+berechnet, damit sie immer erreichbar sind.
+
+## Rätselmodus (für alle Labore)
+
+Jedes Labor kann Rätsel haben (Licht und Strom sind fertig, Vorbilder). Die ganze
+Bedienung steckt in `WW.lab.riddles` (`js/lab.js`): Knopf „🧩 Rätsel“ / „🔬 Frei
+ausprobieren“, Stufenliste 1…n (⭐ bei gelösten, im Browser gemerkt unter
+`wunderwelt-<id>-raetsel`), Aufgabe, „💡 Tipp“, Statuszeile, „⭐ Geschafft!“,
+„Nächstes Rätsel ➜“, grüner Rahmen der Werkbank (`.won`), Höhe der Leiste. Das
+Labor liefert nur die **Stufen** und vier kleine Hooks.
+
+**1. Stufen** (eigene Datei `js/engine/<labor>-puzzles.js`, Liste `WW.<engine>.LEVELS`;
+Beispiel `js/engine/circuit-puzzles.js`; in `index.html` nach der Engine eintragen):
+
+    { id, title, task, hint,        // Texte (HTML, Du-Form, <b> für Wichtiges)
+      allowed: { teil: anzahl },    // Inventar im Rätsel; nicht genannte Teile sind versteckt
+      win?, texts?,                 // eigener Erfolgssatz; weitere feste Sätze (z. B. Hinweise)
+      …                             // alles Weitere (make, solve, check) liest nur dein Labor
+    }
+
+Die Stufen laufen von leicht nach schwer (ca. 4–5). Aufbau und Gewinnbedingung
+trägst du selbst in die Stufe ein. Muster (Strom): `make(W, H)` liefert feste
+Teile, feste Kabel und `solve()` (Musterlösung), `check(info)` liefert `{ done, note? }`.
+`W × H` ist die Größe der Werkbank in Punkten (mindestens 700 × 480): Positionen
+daraus berechnen, nie fest. Es muss immer eine **Musterlösung** geben, die
+`tools/check.js` prüft („löst es“ und „leeres Brett löst es nicht“).
+
+**2. Hooks im Labor** (`play(...)`): nach `bench`, `about` (der Normaltext der
+Leiste, wird im Rätsel versteckt) und `refresh()` anlegen, **vor** der Leiste:
+
+    const rd = WW.lab.riddles({
+      h, id: 'meinlabor', levels, bench, about,
+      refresh: () => refresh(),            // dein Neuzeichnen der Leiste
+      load: (def, active) => { … return built; },  // Rätsel aufbauen: gesperrte Teile
+                                           // (locked: true) auf die Werkbank, Inventar leeren;
+                                           // Rückgabe landet in rd.active.built
+      free: () => startFree(),             // freie Werkbank wiederherstellen
+      check: (active) => ({ done, ok?, total?, note?, status? }),
+                                           // nach jeder Änderung; status = fertiger Text,
+                                           // sonst „Getroffen ok von total“ + note
+      win, samples,                        // optional: Erfolgssatz; längste Statustexte
+    });
+
+Dann: `rd.el` und `rd.modeBtn` in die Leiste (`labbar`) legen (`about` bleibt daneben),
+im Frame nach jeder Änderung `rd.judge()` aufrufen, im `refresh()` `rd.refresh()`
+und den Rest des Inventars mit `rd.limit(teil)` (null = frei, 0 = verstecken, n =
+„×n“ anzeigen) und `rd.full(teil, anzahl)` (darf noch eines dazu?) steuern.
+Vorlesen im Rätsel: `speak(rd.active ? rd.speak() : [...])`. `rd.active` ist
+`null` (frei) oder `{ index, def, built, won, last }`. Feste Teile (`locked`)
+dürfen nicht verschoben, gedreht oder gelöscht werden; „Neu starten“ (der
+Löschen-Knopf) räumt nur ab, was das Kind gelegt hat. Die Leiste soll beim
+Wechsel der Texte ihre Höhe behalten, sonst rutschen die festen Teile: in
+`fitBar()` `rd.measure(tall)` aufrufen (Beispiel: Licht- und Stromlabor).
+Wenn sich die Werkbank vergrößert oder verkleinert, feste Teile mitnehmen.
+
+**3. Vertonung:** alle festen Rätseltexte in `WW.speech.known(...)` anmelden:
+`WW.lab.riddleTexts(levels, { win, maxTotal, notes })` liefert Titel, Aufgabe, Aufgabe
+mit Tipp, Erfolgssätze, `texts` der Stufen und „Getroffen x von y“ bis `maxTotal`.
+Eigene Statussätze des Labors zusätzlich. Danach `python3 tools/vorlesen.py` und
+`audio/` mitcommitten.
+
+**4. Prüfen:** in `tools/check.js` den Block „Rätselmodus“ (Liste `labs`) um das
+Labor ergänzen, damit Pflichtfelder der Stufen geprüft werden, und einen Block mit
+Musterlösung je Stufe schreiben (Vorbild: „Stromlabor-Rätsel“). Danach `node tools/check.js`
+und im Browser jede Stufe in breitem und schmalem Fenster lösen.
 
 Alle Werkbänke teilen `js/lab.js`: `WW.lab.ring(host, h)` zeigt die Aktionen
 des ausgewählten Teils als **Ringmenü** direkt am Teil (keine Aktionsleiste;
