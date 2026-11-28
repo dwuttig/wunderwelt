@@ -195,6 +195,33 @@ if (WW.mixing) {
   expect('alle Sätze vorhanden', X.describe(glass({ essig: 1, natron: 1, kohl: 1, wasser: 2 }), true).every((k) => X.MSG[k]));
 }
 
+/* Mischlabor-Rätsel: Musterlösung löst, Startgläser allein nicht, falsche Wege nicht */
+if (WW.mixing && WW.mixing.LEVELS) {
+  const X = WW.mixing, expect = (name, ok) => { if (!ok) problems.push('Mischlabor-Rätsel: ' + name); };
+  const glasses = (def) => [0, 1, 2].map((i) => ({ cont: { ...((def.start || {})[i] || {}) }, stir: 0 }));
+  const bad = ['kohl', 'natron', 'salz', 'wasser', 'saft', 'essig', 'zitrone', 'oel'];
+  for (const def of X.LEVELS) {
+    const name = def.id;
+    expect(name + ': leere Gläser lösen es nicht', !def.check(glasses(def)).done);
+    const gs = glasses(def), need = {};
+    for (const [i, id] of def.solve) { need[id] = (need[id] || 0) + 1; expect(name + ': Lösung passt ins Glas', X.add(gs[i], id) !== null); }
+    expect(name + ': Musterlösung löst es', def.check(gs).done);
+    for (const id of Object.keys(need)) expect(name + ': Lösung nutzt nur erlaubte Stoffe (' + id + ')', (def.allowed[id] || 0) >= need[id]);
+    for (const id of Object.keys(def.allowed)) expect(name + ': allowed kennt ' + id, !!X.SUBS[id]);
+    expect(name + ': Startgläser sind keine Lösung', !def.start || !def.check(glasses(def)).done);
+  }
+  /* Falsche Wege */
+  const L = Object.fromEntries(X.LEVELS.map((l) => [l.id, l]));
+  const fill = (def, ...pours) => { const gs = glasses(def); for (const [i, id] of pours) X.add(gs[i], id); return def.check(gs); };
+  expect('Natron allein sprudelt nicht (mit Hinweis)', !fill(L.sprudel, [0, 'natron'], [0, 'wasser']).done && !!fill(L.sprudel, [0, 'natron']).note);
+  expect('umgerührtes Öl ist keine Schicht (mit Hinweis)', (() => { const gs = glasses(L.schichten); X.add(gs[0], 'saft'); X.add(gs[0], 'oel'); gs[0].stir = 3; const r = L.schichten.check(gs); return !r.done && !!r.note; })());
+  expect('Salz in Öl verschwindet nicht', !fill(L.salz, [0, 'oel'], [0, 'salz']).done);
+  expect('Rotkohlsaft mit Wasser ist nicht rosa', !fill(L.rosa, [0, 'kohl'], [0, 'wasser']).done);
+  expect('Rotkohlsaft ohne Natron ist nicht blau', !fill(L.blau, [0, 'kohl'], [0, 'essig']).done);
+  expect('zu viel Natron ist nicht neutral', !fill(L.neutral, [0, 'natron'], [0, 'natron'], [0, 'natron']).done);
+  expect('zu wenig Natron ist nicht neutral (mit Hinweis)', (() => { const r = fill(L.neutral, [0, 'natron']); return !r.done && !!r.note; })());
+}
+
 /* Stromlabor: Wann fließt Strom? */
 if (WW.circuit) {
   const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor: ' + name); };
@@ -256,7 +283,7 @@ if (WW.circuit) {
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
