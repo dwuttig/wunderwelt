@@ -181,6 +181,36 @@ if (WW.circuit) {
   expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
 }
 
+/* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
+if (WW.buoyancy) {
+  const B = WW.buoyancy, expect = (name, ok) => { if (!ok) problems.push('Schwimmlabor: ' + name); };
+  const settle = (kind, fluid, o = {}) => {
+    const tank = { left: 0, right: 360, top: 0, bottom: 320, width: 360, fill: 176, fluid };
+    const thing = { kind, x: 180, y: 60, vy: 0, tank: true, fill: 'leer', ...o };
+    for (let i = 0; i < 120 * 12; i++) B.step(tank, 400, [thing], 1 / 120, null);
+    const level = B.level(tank, [thing]), k = B.KINDS[kind];
+    return { thing, level, tank, k, under: B.submerged(thing, level) / k.area, rise: tank.bottom - tank.fill - level };
+  };
+  let r = settle('holz', 'wasser');
+  expect('Holz taucht zur Hälfte ein', Math.abs(r.under - 0.5) < 0.02 && r.thing.y + r.k.h / 2 < r.tank.bottom - 1);
+  expect('Pegel steigt um verdrängte Fläche durch Breite', Math.abs(r.rise - r.under * r.k.area / r.tank.width) < 0.5 && r.rise > 3);
+  r = settle('kork', 'wasser');
+  expect('Korken schwimmt hoch oben', Math.abs(r.under - 0.24) < 0.02);
+  r = settle('stein', 'salzwasser');
+  expect('Stein liegt am Boden', Math.abs(r.thing.y + r.k.h / 2 - r.tank.bottom) < 0.01 && r.under === 1);
+  expect('Ei sinkt in Wasser, schwimmt in Salzwasser', B.verdict({ kind: 'ei' }, 'wasser') === 'sinkt' && B.verdict({ kind: 'ei' }, 'salzwasser') === 'schwimmt');
+  r = settle('ei', 'salzwasser');
+  expect('Ei taucht in Salzwasser zu 9 Zehnteln ein', Math.abs(r.under - 0.9) < 0.02);
+  expect('Knete: Kugel sinkt, Boot schwimmt, gleiche Masse', B.verdict({ kind: 'knetkugel' }, 'wasser') === 'sinkt' && B.verdict({ kind: 'knetboot' }, 'oel') === 'schwimmt'
+    && Math.abs(B.density({ kind: 'knetboot' }) * B.KINDS.knetboot.area - B.density({ kind: 'knetkugel' }) * B.KINDS.knetkugel.area) < 1e-6);
+  expect('U-Boot: Luft schwimmt, halb schwebt, voll sinkt', ['leer', 'halb', 'voll'].map((fill) => B.verdict({ kind: 'uboot', fill }, 'wasser')).join() === 'schwimmt,schwebt,sinkt');
+  r = settle('uboot', 'wasser', { fill: 'halb', y: 200 });
+  expect('schwebendes U-Boot bleibt unter Wasser stehen', r.under === 1 && Math.abs(r.thing.vy) < 0.5 && r.thing.y + r.k.h / 2 < r.tank.bottom - 1);
+  r = settle('apfel', 'oel');
+  const w = settle('apfel', 'wasser');
+  expect('Apfel taucht in Öl tiefer ein als in Wasser', r.under > w.under + 0.05 && r.under < 1);
+}
+
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
 console.log('Alles in Ordnung.');

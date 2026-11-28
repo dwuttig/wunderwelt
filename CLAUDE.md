@@ -64,6 +64,10 @@ Zweites Beispiel: Physik › Strom › Stromlabor (Teile frei auf dem Brett, Kab
 werden von Anschlusspunkt zu Anschlusspunkt gezogen; Rechnung in
 `js/engine/circuit.js`, ebenfalls in `tools/check.js` geprüft).
 
+Drittes Beispiel: Physik › Kräfte › Schwimmlabor (Gegenstände ins Wasserbecken
+ziehen, Flüssigkeit am Becken per Ringmenü wählen, Pegel steigt; Rechnung in
+`js/engine/buoyancy.js`, in `tools/check.js` geprüft).
+
 Alle Werkbänke teilen `js/lab.js`: `WW.lab.ring(host, h)` zeigt die Aktionen
 des ausgewählten Teils als **Ringmenü** direkt am Teil (keine Aktionsleiste;
 `ring.show(aktionen, x, y, abstand)` je Bild, Aktion = `{ id, icon, label,
