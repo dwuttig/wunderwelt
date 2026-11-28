@@ -44,7 +44,8 @@
     heizung: { title: 'Heizung', group: 'Wärme', w: 100, h: 90, levels: { warm: ['♨', 'Warm', 28], heiss: ['🔥', 'Heiß', 40] }, start: 'warm' },
     eis: { title: 'Eis', group: 'Wärme', w: 90, h: 80, levels: { kuehl: ['❄', 'Kühl', 10], kalt: ['🧊', 'Kalt', 3] }, start: 'kuehl' },
   };
-  const WARM = ['heizung', 'eis'];
+  /* Die Zahlen der Stufen stehen in plant.js (dort rechnet auch das Rätsel damit) */
+  for (const [k, vals] of Object.entries(P.VALUES)) for (const [id, v] of Object.entries(vals)) PARTS[k].levels[id][2] = v;
   const GROUPS = ['Samen', 'Licht', 'Wasser', 'Erde', 'Wärme'];
 
   /* ---------- Texte ---------- */
@@ -92,7 +93,8 @@
     sand: 'Im <b>Sand</b> fehlen Nährstoffe, und das Wasser läuft durch.',
     lehm: 'Im <b>Lehm</b> kommen die Wurzeln schlecht voran.',
   };
-  if (WW.speech) WW.speech.known('Pflanzenlabor', INTRO, Object.values(PARTS).map((p) => p.title), Object.values(INFO), Object.values(STAGE), Object.values(REASON));
+  if (WW.speech) WW.speech.known('Pflanzenlabor', INTRO, Object.values(PARTS).map((p) => p.title), Object.values(INFO), Object.values(STAGE), Object.values(REASON),
+    WW.lab.riddleTexts(P.LEVELS));
 
   /* ---------- Zeichnen ---------- */
   const mixColor = (a, b, f) => {
@@ -219,10 +221,12 @@
     slider.addEventListener('input', () => { playing = false; setDay(parseFloat(slider.value)); });
     const bench = h('div', { class: 'bench glass' }, canvas, timebar);
 
+    const itemEls = {};
+    const sections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'Auf die Werkbank ziehen oder antippen'),
-      ...GROUPS.map((name) => h('section', {},
+      ...GROUPS.map((name) => { const sec = h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...Object.entries(PARTS).filter(([, p]) => p.group === name).map(([id, p]) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: p.title }, icon(id), h('span', {}, p.title));
@@ -230,37 +234,57 @@
             root, button: b, target: bench, picture: icon(id, Math.round(120 * scale)), drop: () => put(id),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) put(id); });
+          itemEls[id] = b;
           return b;
-        })))));
+        })));
+        sections.push({ el: sec, ids: Object.keys(PARTS).filter((id) => PARTS[id].group === name) });
+        return sec;
+      }));
 
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
-    const reset = h('button', { class: 'ghost', onclick: () => { Object.assign(state, { seed: 'bohne', soil: 'erde', parts: { sonne: 'hell', kanne: 'genug' } }); selected = null; setDay(12); playing = false; refresh(); } }, '↺ Neu anfangen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
+    const reset = h('button', { class: 'ghost', onclick: () => { if (rd.active) rd.start(rd.active.index); else startFree(); } }, '↺ Neu anfangen');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (js/lab.js): feste Teile lassen sich nicht ändern, geprüft wird am Tag der Stufe */
+    let fixed = new Set();
+    const rd = WW.lab.riddles({
+      h, id: 'pflanzenlabor', levels: P.LEVELS, bench, about,
+      refresh: () => refresh(),
+      load: (def) => {
+        const built = def.make();
+        Object.assign(state, { seed: built.seed, soil: built.soil, parts: { ...built.parts } });
+        fixed = new Set(built.fixed);
+        selected = null; playing = false; setDay(def.day); refresh();
+        return built;
+      },
+      free: () => startFree(),
+      check: (a) => {
+        const r = outcome(a.def.day), done = !!state.seed && a.def.goal(r);
+        const note = !done && (r.reason === 'ok' || r.reason === 'samenWartet') ? ' ' + a.def.texts[0] : '';
+        return { done, status: report(r) + note };
+      },
+    });
+    function startFree() {
+      Object.assign(state, { seed: 'bohne', soil: 'erde', parts: { sonne: 'hell', kanne: 'genug' } });
+      fixed = new Set(); selected = null; playing = false; setDay(12); refresh();
+    }
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
-      h('div', { class: 'tools' }, read, voice && voice(), reset));
+      rd.el, about,
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, reset));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
     /* ----- Zustand ----- */
-    function cond() {
-      const p = state.parts, lv = (k) => (p[k] ? PARTS[k].levels[p[k]][2] : 0);
-      const warm = WARM.find((k) => p[k]);
-      return {
-        seed: state.seed, soil: state.soil,
-        light: p.kiste ? 0 : Math.min(1, lv('sonne') + lv('lampe')),
-        water: lv('kanne'),
-        temp: warm ? lv(warm) : 20,
-      };
-    }
+    const cond = () => P.cond(state);
+    const outcome = (d) => { const c = cond(), r = P.simulate(c, d); r.cond = c; r.reason = P.reason(r, c); return r; };
     function result() {
-      const c = cond();
-      const key = JSON.stringify(c) + '|' + day.toFixed(2);
-      if (key !== simKey) { simKey = key; sim = P.simulate(c, day); sim.cond = c; sim.reason = P.reason(sim, c); }
+      const key = JSON.stringify(cond()) + '|' + day.toFixed(2);
+      if (key !== simKey) { simKey = key; sim = outcome(day); }
       return sim;
     }
+    const report = (r) => (r.reason === 'leer' ? STAGE.leer : STAGE[r.stage] + ' ' + REASON[r.reason]);
     function setDay(d) {
       day = WW.clamp(d, 0, P.DAYS);
       slider.value = String(day);
@@ -274,6 +298,7 @@
     }
     function put(kind) {
       const p = PARTS[kind];
+      if (rd.active && !rd.limit(kind)) return;
       if (p.one === 'samen') state.seed = kind;
       else if (p.one === 'soil') state.soil = kind;
       else {
@@ -284,6 +309,7 @@
       select(p.one ? 'topf' : kind);
     }
     function take(kind) {
+      if (fixed.has(kind) || (rd.active && PARTS[kind].one)) return;
       const p = PARTS[kind];
       if (p.one === 'samen') state.seed = null; else delete state.parts[kind];
       select(null);
@@ -291,12 +317,13 @@
     const select = (k) => { selected = k; refresh(); };
 
     function actions(sel) {
+      if (fixed.has(sel)) return [];
       if (sel === 'topf') {
-        const list = Object.entries(P.SOILS).map(([id, s]) => ({
+        const list = Object.entries(P.SOILS).filter(([id]) => !rd.active || id === state.soil || rd.limit(id)).map(([id, s]) => ({
           id: 'soil-' + id, icon: '●', label: s.title + ' einfüllen', short: s.title, color: SOIL_COLOR[id], on: state.soil === id,
           run: () => { state.soil = id; refresh(); },
         }));
-        if (state.seed) list.push({ id: 'weg', icon: '🗑', label: 'Samen entfernen', short: 'Weg', run: () => take(state.seed) });
+        if (state.seed && !rd.active) list.push({ id: 'weg', icon: '🗑', label: 'Samen entfernen', short: 'Weg', run: () => take(state.seed) });
         return list;
       }
       const p = PARTS[sel], list = [];
@@ -308,9 +335,7 @@
     }
 
     function explain() {
-      const r = result();
-      const s = STAGE[r.stage] + ' ' + REASON[r.reason === 'leer' ? 'ok' : r.reason];
-      const out = r.reason === 'leer' ? STAGE.leer : s;
+      const out = report(result());
       if (status.innerHTML !== out) status.innerHTML = out;
     }
     function refresh() {
@@ -321,6 +346,23 @@
       if (text.innerHTML !== info) text.innerHTML = info;
       syncBar();
       explain();
+      rd.refresh();
+      updateInventory();
+      rd.judge();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Teile; was schon liegt, ist grau */
+    function updateInventory() {
+      for (const { ids, el } of sections) {
+        let any = false;
+        for (const id of ids) {
+          const b = itemEls[id], limit = rd.limit(id), p = PARTS[id];
+          const placed = p.one === 'samen' ? state.seed === id : p.one === 'soil' ? state.soil === id : !!state.parts[id];
+          b.hidden = limit === 0;
+          b.disabled = !!rd.active && rd.full(id, placed ? 1 : 0);
+          if (limit !== 0) any = true;
+        }
+        el.hidden = !any;
+      }
     }
 
     /* ----- Orte ----- */
@@ -350,7 +392,7 @@
     canvas.addEventListener('pointerdown', (e) => {
       const k = hit(toWorld(e));
       select(k);
-      if (k && k !== 'topf') { drag = { kind: k, id: e.pointerId, from: toWorld(e), moved: false, at: null }; canvas.setPointerCapture(e.pointerId); }
+      if (k && k !== 'topf' && !fixed.has(k)) { drag = { kind: k, id: e.pointerId, from: toWorld(e), moved: false, at: null }; canvas.setPointerCapture(e.pointerId); }
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!drag || drag.id !== e.pointerId) return;
@@ -635,7 +677,8 @@
 
       const held = drag && drag.moved;
       if (selected && !held) {
-        if (selected === 'topf') ring.show(actions('topf'), G.cx * scale, (G.soilY + 40) * scale, (G.potW / 2 + 52) * scale);
+        if (!actions(selected).length) ring.hide();
+        else if (selected === 'topf') ring.show(actions('topf'), G.cx * scale, (G.soilY + 40) * scale, (G.potW / 2 + 52) * scale);
         else if (state.parts[selected]) {
           const [x, y] = slot(selected), p = PARTS[selected];
           ring.show(actions(selected), x * scale, y * scale, Math.max(p.w, p.h) / 2 * scale + 44, selected === 'kiste' ? 0 : undefined);
@@ -646,7 +689,7 @@
     requestAnimationFrame(frame);
 
     return (key) => {
-      if (selected && selected !== 'topf' && (key === 'Delete' || key === 'Backspace')) take(selected);
+      if (selected && selected !== 'topf' && !fixed.has(selected) && (key === 'Delete' || key === 'Backspace')) take(selected);
     };
   }
 

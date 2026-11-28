@@ -256,7 +256,7 @@ if (WW.circuit) {
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
@@ -416,6 +416,33 @@ if (WW.plant) {
   expect('Kresse ist schneller, Sonnenblume langsamer', at({ seed: 'kresse' }, 12).m > at({}, 12).m && at({ seed: 'sonnenblume' }, 12).m < at({}, 12).m);
   expect('Leerer Topf bleibt leer', at({ seed: null }, 30).stage === 'leer');
   expect('Alle Zahlen gültig', [0, 7, 30].every((d) => ['m', 'health', 'f', 'stretch', 'reserve'].every((k) => Number.isFinite(at({ temp: 28, light: 0.5 }, d)[k]))));
+}
+
+/* Pflanzenlabor-Rätsel: Musterlösung löst, Aufbau allein nicht, Fehlversuche nicht */
+if (WW.plant && WW.plant.LEVELS) {
+  const P = WW.plant, expect = (name, ok) => { if (!ok) problems.push('Pflanzenlabor-Rätsel: ' + name); };
+  const judge = (def, st) => def.goal(P.simulate(P.cond(st), def.day));
+  const fix = (def, parts, extra = {}) => { const b = def.make(); return { seed: b.seed, soil: b.soil, ...extra, parts: { ...b.parts, ...parts } }; };
+  const L = Object.fromEntries(P.LEVELS.map((d) => [d.id, d]));
+  for (const def of P.LEVELS) {
+    const b = def.make(), sol = b.solve();
+    expect(def.id + ': Aufbau allein löst es nicht', !judge(def, { seed: b.seed, soil: b.soil, parts: b.parts }));
+    expect(def.id + ': Musterlösung löst es', judge(def, sol));
+    expect(def.id + ': Texte für Hinweis vorhanden', def.texts && def.texts.length >= 1 && def.day > 0 && def.day <= P.DAYS);
+    /* Die Lösung nutzt nur Erlaubtes oder Feste */
+    for (const k of Object.keys(sol.parts)) expect(def.id + ': Lösung nutzt nur erlaubte Teile (' + k + ')', b.fixed.includes(k) || b.parts[k] || (def.allowed[k] || 0) > 0);
+    if (sol.soil !== b.soil) expect(def.id + ': Erde der Lösung erlaubt', def.allowed[sol.soil] > 0);
+    expect(def.id + ': feste Teile liegen im Aufbau', b.fixed.every((k) => k in b.parts));
+  }
+  expect('Licht: Lampe allein reicht nicht, Sonne schon', !judge(L.licht, fix(L.licht, { lampe: 'hell' })) && judge(L.licht, fix(L.licht, { sonne: 'hell' })) && !judge(L.licht, fix(L.licht, { sonne: 'schattig' })));
+  expect('Wasser: wenig und viel reichen nicht', !judge(L.wasser, fix(L.wasser, { kanne: 'wenig' })) && !judge(L.wasser, fix(L.wasser, { kanne: 'viel' })) && judge(L.wasser, fix(L.wasser, { kanne: 'genug' })));
+  expect('Wärme: Heizung und Eis reichen nicht, nichts schon', !judge(L.waerme, fix(L.waerme, { heizung: 'warm', eis: undefined })) && !judge(L.waerme, fix(L.waerme, { heizung: 'heiss', eis: undefined })) && !judge(L.waerme, fix(L.waerme, { eis: 'kuehl' })));
+  expect('Erde: Lehm und Sand reichen nicht', !judge(L.erde, fix(L.erde, {}, { soil: 'lehm' })) && !judge(L.erde, fix(L.erde, {}, { soil: 'sand' })));
+  expect('Dunkel: Kiste nötig, Tod zählt nicht', !judge(L.dunkel, fix(L.dunkel, {})) && !P.simulate(P.cond(fix(L.dunkel, { kiste: 'an' })), 12).etio === false);
+  expect('Profi: ein Fehler genügt nicht', ['sonne', 'kanne', 'eis'].every((k) => {
+    const st = L.profi.make().solve(); st.parts = { ...st.parts }; if (k === 'sonne') st.parts.sonne = 'schattig'; if (k === 'kanne') st.parts.kanne = 'wenig'; if (k === 'eis') st.parts.heizung = 'warm';
+    return !judge(L.profi, st);
+  }) && !judge(L.profi, { ...L.profi.make().solve(), soil: 'lehm' }));
 }
 
 /* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
