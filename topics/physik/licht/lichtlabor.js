@@ -25,7 +25,7 @@
 
   /* ---------- Texte ---------- */
   const INFO = {
-    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an, um es zu drehen.',
+    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Wegräumen</b>.',
     lampe: 'Die <b>Lampe</b> schickt Licht los. Licht läuft immer <b>geradeaus</b>, bis es auf etwas trifft. Weißes Licht ist eine Mischung aus allen Regenbogenfarben.',
     sammellinse: 'Eine <b>Sammellinse</b> ist in der Mitte dick. Sie lenkt die Strahlen zueinander hin. Wo sie sich treffen, liegt der <b>Brennpunkt</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
     zerstreuungslinse: 'Eine <b>Zerstreuungslinse</b> ist in der Mitte dünn. Sie lenkt die Strahlen <b>auseinander</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
@@ -211,25 +211,42 @@
         h('h3', {}, title),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: optics.KINDS[id].title }, icon(id), h('span', {}, optics.KINDS[id].title));
-          b.addEventListener('pointerdown', (e) => pickUp(e, id, b));
+          b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
+            root, button: b, target: bench,
+            /* So groß, wie das Teil gleich auf der Werkbank liegt */
+            picture: icon(id, Math.round(200 * scale)),
+            drop: (at) => drop(id, at && toWorld({ clientX: at[0], clientY: at[1] })),
+          }));
           b.addEventListener('click', (e) => { if (e.detail === 0) drop(id, null); });
           return b;
         })))));
 
-    /* Leiste unten: was das Teil macht und was man damit tun kann */
+    /* Leiste unten: was das Teil macht. Die Aktionen sitzen im Ring am Teil. */
     const title = h('h2', {});
     const text = h('p', {});
     const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent, read) }, '🔊 Vorlesen');
-    const turnL = h('button', { class: 'ghost', 'aria-label': 'Nach links drehen', onclick: () => turn(-15) }, '⟲ Drehen');
-    const turnR = h('button', { class: 'ghost', 'aria-label': 'Nach rechts drehen', onclick: () => turn(15) }, 'Drehen ⟳');
-    const remove = h('button', { class: 'ghost', onclick: () => { if (selected && selected !== lamp) take(selected); } }, '✕ Wegräumen');
-    const lights = h('div', { class: 'chips', role: 'group', 'aria-label': 'Farbe des Lichts' },
-      ...Object.entries(optics.LIGHTS).map(([id, l]) => h('button', { 'data-light': id, style: `--chip: ${l.color}`, onclick: () => { lamp.light = id; changed(); } }, l.title)));
-    const bundle = h('button', { class: 'ghost', onclick: () => { lamp.bundle = !lamp.bundle; changed(); } });
     const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, lamp); select(null); changed(); } }, '↺ Alles wegräumen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text),
-      h('div', { class: 'tools' }, turnL, turnR, remove, lights, bundle, read, clear));
+      h('div', { class: 'tools' }, read, clear));
+    const ring = WW.lab.ring(bench, h);
+
+    /* Was man mit dem ausgewählten Teil tun kann */
+    function actions(o) {
+      const list = [
+        { id: 'links', icon: '⟲', label: 'Nach links drehen', short: 'Links', run: () => turn(-15) },
+        { id: 'rechts', icon: '⟳', label: 'Nach rechts drehen', short: 'Rechts', run: () => turn(15) },
+      ];
+      if (o === lamp) {
+        list.push({ id: 'buendel', icon: o.bundle ? '│' : '☰', label: o.bundle ? 'Ein Strahl' : 'Viele Strahlen', short: o.bundle ? 'Ein Strahl' : 'Viele', run: () => { lamp.bundle = !lamp.bundle; changed(); } });
+        for (const [id, l] of Object.entries(optics.LIGHTS)) {
+          list.push({ id: 'licht-' + id, icon: '●', label: 'Licht ' + l.title, short: l.title, color: l.color, on: (lamp.light || 'weiss') === id, run: () => { lamp.light = id; changed(); } });
+        }
+      } else {
+        list.push({ id: 'weg', icon: '🗑', label: 'Wegräumen', run: () => take(o) });
+      }
+      return list;
+    }
 
     root.append(inventory, bench, bar);
 
@@ -239,13 +256,7 @@
       const name = NAMES[kind] || optics.KINDS[kind].title;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
-      const isLamp = selected === lamp;
-      turnL.hidden = turnR.hidden = !selected;
-      remove.hidden = !selected || isLamp;
-      lights.hidden = bundle.hidden = !isLamp;
       clear.hidden = !!selected || objects.length < 2;
-      bundle.textContent = lamp && lamp.bundle ? 'Ein Strahl' : 'Viele Strahlen';
-      [...lights.children].forEach((b) => b.classList.toggle('on', lamp && b.dataset.light === (lamp.light || 'weiss')));
     }
     function select(o) { selected = o; refresh(); }
     function turn(deg) { if (!selected) return; selected.angle += (deg * Math.PI) / 180; changed(); }
@@ -278,41 +289,7 @@
       const r = canvas.getBoundingClientRect();
       return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale];
     };
-    const over = (el, e) => {
-      const r = el.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    };
-
-    /* Aus dem Inventar ziehen: ein schwebendes Bild folgt dem Finger. */
-    function pickUp(e, kind, button) {
-      if (e.button) return;
-      e.preventDefault();
-      button.setPointerCapture(e.pointerId);
-      const start = [e.clientX, e.clientY];
-      /* So groß, wie das Teil gleich auf der Werkbank liegt */
-      const size = Math.round(200 * scale);
-      const ghost = h('div', { class: 'ghost-item' }, icon(kind, size));
-      let moved = false;
-      const move = (ev) => {
-        if (!moved && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 6) { moved = true; root.append(ghost); }
-        ghost.style.transform = `translate(${ev.clientX - size / 2}px, ${ev.clientY - size / 2}px)`;
-        bench.classList.toggle('target', moved && over(bench, ev));
-      };
-      const up = (ev) => {
-        button.removeEventListener('pointermove', move);
-        button.removeEventListener('pointerup', up);
-        button.removeEventListener('pointercancel', up);
-        ghost.remove();
-        bench.classList.remove('target');
-        if (ev.type === 'pointercancel') return;
-        if (!moved) drop(kind, null);
-        else if (over(bench, ev)) drop(kind, toWorld(ev));
-      };
-      button.addEventListener('pointermove', move);
-      button.addEventListener('pointerup', up);
-      button.addEventListener('pointercancel', up);
-      move(e);
-    }
+    const over = WW.lab.over;
 
     /* Auf der Werkbank: verschieben, am Griff drehen, zurück ins Inventar legen */
     let drag = null;
@@ -402,6 +379,9 @@
       drawRays(ctx, rays, time, calm);
       objects.forEach((o) => (o === lamp || optics.KINDS[o.kind].optic !== 'glass') && drawObject(ctx, o, false));
       if (selected) drawObject(ctx, selected, true);
+      /* Ring am Teil, außer während man es zieht oder dreht */
+      if (selected && !drag) ring.show(actions(selected), selected.x * scale, selected.y * scale, (HANDLE + 13) * scale + 40);
+      else ring.hide();
     }
     refresh();
     requestAnimationFrame(frame);
