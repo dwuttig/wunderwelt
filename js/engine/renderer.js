@@ -3,6 +3,13 @@
   'use strict';
   const { M } = WW;
 
+  /* Wie stark alles leuchtet – zentral für die ganze App (1 = das frühere, sehr starke Glühen).
+     bloom: Lichthof um helle Stellen, threshold: ab welcher Helligkeit etwas überhaupt glüht,
+     rim: leuchtende Ränder der glasigen Modelle, emissive: Eigenleuchten der Modelle,
+     flat: Leuchtschatten der Oberfläche (CSS) und der 2D-Werkbänke. */
+  const GLOW = WW.glow = { bloom: 0.5, threshold: 0.68, rim: 0.7, emissive: 0.75, flat: 0.55 };
+  if (typeof document !== 'undefined' && document.documentElement) document.documentElement.style.setProperty('--glow', GLOW.flat);
+
   const MESH_VS = `#version 300 es
   layout(location=0) in vec3 aPos;
   layout(location=1) in vec3 aNrm;
@@ -22,7 +29,7 @@
   uniform float uOpacity, uRimPower, uEmissive, uRimAlpha, uNoise, uNoiseScale, uAdd, uSpec;
   uniform vec4 uCut;
   uniform vec3 uSun, uColor2;
-  uniform float uBlend, uFlat;
+  uniform float uBlend, uFlat, uRimGain, uEmitGain;
   out vec4 outColor;
   float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float noise(vec3 p) {
@@ -58,8 +65,8 @@
       float t = noise(vObj * uNoiseScale) * 0.65 + noise(vObj * uNoiseScale * 2.7) * 0.35;
       col *= 1.0 + (t - 0.5) * uNoise * 2.0;
     }
-    col += base * uEmissive;
-    col += uRim * fres * day;
+    col += base * uEmissive * uEmitGain;
+    col += uRim * fres * day * uRimGain;
     col += vec3(1.0, 0.95, 0.88) * pow(max(dot(reflect(-key, n), v), 0.0), 40.0) * uSpec;
     if (uFlat > 0.0) col = base * (1.0 + uEmissive);
     float a = clamp(uOpacity + fres * uRimAlpha, 0.0, 1.0);
@@ -326,13 +333,13 @@
 
   const BRIGHT_FS = `#version 300 es
   precision highp float;
-  in vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; out vec4 outColor;
+  in vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uThreshold; out vec4 outColor;
   void main() {
     vec3 c = vec3(0.0);
     for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) c += texture(uTex, vUv + vec2(x, y) * uTexel).rgb;
     c *= 0.25;
     float l = max(c.r, max(c.g, c.b));
-    outColor = vec4(c * smoothstep(0.5, 1.0, l), 1.0);
+    outColor = vec4(c * smoothstep(uThreshold, uThreshold + 0.5, l), 1.0);
   }`;
 
   const BLUR_FS = `#version 300 es
@@ -347,10 +354,10 @@
 
   const FINAL_FS = `#version 300 es
   precision highp float;
-  in vec2 vUv; uniform sampler2D uScene, uGlowA, uGlowB; uniform float uOpaque; out vec4 outColor;
+  in vec2 vUv; uniform sampler2D uScene, uGlowA, uGlowB; uniform float uOpaque, uBloom; out vec4 outColor;
   void main() {
     vec4 s = texture(uScene, vUv);
-    vec3 glow = texture(uGlowA, vUv).rgb * 0.55 + texture(uGlowB, vUv).rgb * 0.65;
+    vec3 glow = (texture(uGlowA, vUv).rgb * 0.55 + texture(uGlowB, vUv).rgb * 0.65) * uBloom;
     vec3 c = s.rgb + glow * (1.0 - s.rgb * 0.55);
     c = mix(c, 1.0 - exp(-c * 1.9), smoothstep(0.75, 1.3, max(c.r, max(c.g, c.b))));
     vec2 q = vUv - 0.5;
@@ -550,6 +557,8 @@
       gl.useProgram(mesh.p);
       gl.uniformMatrix4fv(mesh.u.uViewProj, false, cam.viewProj);
       gl.uniform3fv(mesh.u.uEye, cam.eye);
+      gl.uniform1f(mesh.u.uRimGain, GLOW.rim);
+      gl.uniform1f(mesh.u.uEmitGain, GLOW.emissive);
       const draw = ({ n, a }) => {
         const m = n.mat, u = mesh.u;
         gl.uniformMatrix4fv(u.uModel, false, n.world);
@@ -645,11 +654,11 @@
           this.pass(blur, a, { uTex: b }, (u) => gl.uniform2f(u.uDir, 0, 1 / a.h));
         }
       };
-      this.pass(bright, t.a1, { uTex: t.scene }, (u) => gl.uniform2f(u.uTexel, 1 / width, 1 / height));
+      this.pass(bright, t.a1, { uTex: t.scene }, (u) => { gl.uniform2f(u.uTexel, 1 / width, 1 / height); gl.uniform1f(u.uThreshold, GLOW.threshold); });
       blurPair(t.a1, t.a2);
       this.pass(blur, t.b1, { uTex: t.a1 }, (u) => gl.uniform2f(u.uDir, 0, 0));
       blurPair(t.b1, t.b2);
-      this.pass(final, null, { uScene: t.scene, uGlowA: t.a1, uGlowB: t.b1 }, (u) => gl.uniform1f(u.uOpaque, background ? 1 : 0));
+      this.pass(final, null, { uScene: t.scene, uGlowA: t.a1, uGlowB: t.b1 }, (u) => { gl.uniform1f(u.uOpaque, background ? 1 : 0); gl.uniform1f(u.uBloom, GLOW.bloom); });
     }
   }
 

@@ -75,7 +75,7 @@
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
     ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 10; ctx.stroke();
-    if (live) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = LIVE; ctx.globalAlpha = 0.25; ctx.lineWidth = 15; ctx.stroke(); ctx.restore(); }
+    if (live) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = LIVE; ctx.globalAlpha = 0.25 * WW.glow.flat; ctx.lineWidth = 15; ctx.stroke(); ctx.restore(); }
     ctx.strokeStyle = live ? LIVE : WIRE; ctx.lineWidth = 5.5; ctx.stroke();
     ctx.restore();
   }
@@ -133,7 +133,7 @@
         ctx.save();
         ctx.fillStyle = on ? '#ffffff' : '#ffc34d';
         ctx.strokeStyle = '#2c1a00'; ctx.lineWidth = 2.5;
-        ctx.shadowColor = '#ffc34d'; ctx.shadowBlur = on ? 22 : 10;
+        ctx.shadowColor = '#ffc34d'; ctx.shadowBlur = (on ? 22 : 10) * WW.glow.flat;
         ctx.beginPath(); ctx.arc(x, y, on ? 11 : 8.5, 0, TAU); ctx.fill(); ctx.stroke();
         ctx.restore();
       }

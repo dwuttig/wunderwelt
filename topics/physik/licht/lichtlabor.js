@@ -98,7 +98,7 @@
       ctx.strokeStyle = '#eef4ff';
       ctx.lineWidth = 4;
       ctx.shadowColor = '#b8d4ff';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 * WW.glow.flat;
       ctx.stroke();
     }
     ctx.restore();
@@ -112,7 +112,7 @@
       const [hx, hy] = handlePos(obj);
       ctx.fillStyle = '#d6a8ff';
       ctx.shadowColor = '#d6a8ff';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 14 * WW.glow.flat;
       ctx.beginPath(); ctx.arc(hx, hy, 13, 0, TAU); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#1a0a38';
@@ -128,7 +128,7 @@
     ctx.lineCap = 'round';
     for (const r of rays) {
       ctx.strokeStyle = r.color;
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = 0.16 * WW.glow.flat;
       ctx.lineWidth = 11;
       ctx.beginPath(); ctx.moveTo(r.a[0], r.a[1]); ctx.lineTo(r.b[0], r.b[1]); ctx.stroke();
       ctx.globalAlpha = r.white ? 0.95 : 0.85;

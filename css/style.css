@@ -1,5 +1,5 @@
 /* Wunderwelt – gleicher Aufbau überall, Farben je Welt (data-theme). */
-:root { --round: 22px; }
+:root { --round: 22px; --glow: 0.55; }   /* Stärke der Leuchtschatten; wird aus WW.glow.flat (renderer.js) gesetzt */
 
 /* Zellwelt: kühles Schiefergrau, warmes Bernsteinlicht (auch Startseite) */
 :root, [data-theme="zelle"] {
@@ -120,7 +120,7 @@ a { color: inherit; text-decoration: none; }
 .overview header { text-align: center; pointer-events: none; }
 .overview h1 {
   font-size: clamp(38px, 6vw, 68px); font-weight: 650; letter-spacing: 0.01em; line-height: 1.1;
-  color: var(--title); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 22px color-mix(in srgb, var(--amber) 50%, transparent);
+  color: var(--title); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 calc(22px * var(--glow)) color-mix(in srgb, var(--amber) calc(50% * var(--glow)), transparent);
 }
 .overview header p { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); color: var(--ink); font-size: clamp(17px, 2.2vw, 22px); }
 .hero { flex: 1; min-height: 240px; cursor: grab; touch-action: pan-y; }
@@ -133,7 +133,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--card); backdrop-filter: blur(12px);
   transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
 }
-.card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--amber); box-shadow: 0 0 34px color-mix(in srgb, var(--amber) 38%, transparent); }
+.card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--amber); box-shadow: 0 0 calc(34px * var(--glow)) color-mix(in srgb, var(--amber) calc(38% * var(--glow)), transparent); }
 .card img { width: 130px; height: 130px; transition: transform 0.35s; }
 .card:hover img { transform: scale(1.1) rotate(-3deg); }
 .card strong { font-size: 22px; font-weight: 650; }
@@ -158,7 +158,7 @@ a { color: inherit; text-decoration: none; }
 .window {
   align-self: flex-start; width: clamp(130px, 22vw, 290px); padding: 6px;
   border: 1px solid var(--amber); border-radius: 16px;
-  box-shadow: 0 0 26px color-mix(in srgb, var(--amber) 28%, transparent);
+  box-shadow: 0 0 calc(26px * var(--glow)) color-mix(in srgb, var(--amber) calc(28% * var(--glow)), transparent);
 }
 .window { background: transparent; }
 .window figcaption { background: var(--glass); border-radius: 10px; text-align: center; line-height: 1.25; padding: 2px 2px 8px; }
@@ -169,7 +169,7 @@ a { color: inherit; text-decoration: none; }
 .panel { grid-area: panel; align-self: center; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; }
 .scroll { overflow-y: auto; min-height: 0; }
 .counter { color: var(--amber); font-size: 14px; }
-.panel h2 { font-size: 28px; line-height: 1.2; margin: 2px 0 10px; font-weight: 650; text-shadow: 0 0 24px color-mix(in srgb, var(--amber) 40%, transparent); }
+.panel h2 { font-size: 28px; line-height: 1.2; margin: 2px 0 10px; font-weight: 650; text-shadow: 0 0 calc(24px * var(--glow)) color-mix(in srgb, var(--amber) calc(40% * var(--glow)), transparent); }
 .text p + p { margin-top: 10px; }
 .text ul { margin: 8px 0 0 22px; }
 .text b { color: var(--amber); font-weight: 650; }
@@ -182,14 +182,14 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--amber); }
 button:disabled { opacity: 0.35; cursor: default; }
-button.primary { background: linear-gradient(180deg, var(--amber), var(--amber-deep)); border-color: transparent; color: var(--on-accent); font-weight: 700; box-shadow: 0 0 24px color-mix(in srgb, var(--amber) 40%, transparent); }
+button.primary { background: linear-gradient(180deg, var(--amber), var(--amber-deep)); border-color: transparent; color: var(--on-accent); font-weight: 700; box-shadow: 0 0 calc(24px * var(--glow)) color-mix(in srgb, var(--amber) calc(40% * var(--glow)), transparent); }
 button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transparent); border-color: var(--amber); }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .dots { display: flex; justify-content: center; }
 .dots button { width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .dots button::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 244, 228, 0.25); transition: 0.25s; }
 .dots button.done::after { background: color-mix(in srgb, var(--amber) 60%, transparent); }
-.dots button.on::after { background: var(--ink); box-shadow: 0 0 6px 3px var(--amber-deep); transform: scale(1.25); }
+.dots button.on::after { background: var(--ink); box-shadow: 0 0 calc(6px * var(--glow)) calc(3px * var(--glow)) var(--amber-deep); transform: scale(1.25); }
 .steps { display: flex; gap: 10px; }
 .steps button { flex: 1; font-size: 18px; min-height: 50px; }
 
@@ -213,7 +213,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .label.num span { bottom: auto; top: 0; transform: translate(-50%, -50%); font-size: 19px; font-weight: 700; padding: 1px 8px; background: rgba(10, 24, 32, 0.6); border-color: transparent; font-variant-numeric: tabular-nums; }
 .label.num.cold span { color: #bfeaff; }
 .label.num.big span { font-size: 30px; padding: 2px 16px; border-color: rgba(255, 214, 170, 0.45); }
-.label::before { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #fff8ea; box-shadow: 0 0 8px 3px var(--amber); }
+.label::before { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #fff8ea; box-shadow: 0 0 calc(8px * var(--glow)) calc(3px * var(--glow)) var(--amber); }
 .label::after { content: ""; position: absolute; left: -0.5px; top: -30px; width: 1px; height: 26px; background: linear-gradient(transparent, #ffe6c6); }
 .label span {
   position: absolute; left: 0; bottom: 28px; transform: translateX(-50%); white-space: nowrap;
@@ -234,7 +234,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .inventory .note { font-size: 14px; color: var(--ink-soft); text-align: center; margin-top: -6px; }
 .inventory h3 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); margin: 4px 4px 6px; }
 .inventory .items { display: grid; gap: 8px; }
-.inventory.target, .bench.target { border-color: var(--amber); box-shadow: 0 0 34px color-mix(in srgb, var(--amber) 38%, transparent); }
+.inventory.target, .bench.target { border-color: var(--amber); box-shadow: 0 0 calc(34px * var(--glow)) color-mix(in srgb, var(--amber) calc(38% * var(--glow)), transparent); }
 .item {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 12px 4px 4px; border-radius: 16px; text-align: left;
   font-size: 15px; line-height: 1.2; touch-action: none; cursor: grab; background: rgba(255, 255, 255, 0.04);
@@ -244,7 +244,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .item span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .bench { grid-area: bench; position: relative; min-height: 0; overflow: hidden; background: rgba(10, 6, 32, 0.5); transition: border-color 0.2s, box-shadow 0.2s; }
 .bench-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.ghost-item { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 5; opacity: 0.85; filter: drop-shadow(0 0 12px var(--amber)); }
+.ghost-item { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 5; opacity: 0.85; filter: drop-shadow(0 0 calc(12px * var(--glow)) var(--amber)); }
 .ghost-item canvas { display: block; }
 /* Ringmenü: Aktionen rund um das ausgewählte Teil */
 .ring { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
@@ -254,7 +254,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   pointer-events: auto; touch-action: manipulation; color: var(--ink);
   background: color-mix(in srgb, var(--night) 84%, transparent); border: 2px solid var(--amber);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--amber) 40%, transparent), 0 6px 14px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 calc(16px * var(--glow)) color-mix(in srgb, var(--amber) calc(40% * var(--glow)), transparent), 0 6px 14px rgba(0, 0, 0, 0.4);
 }
 .ring-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--amber) 22%, var(--night)); }
 .ring-btn:active { filter: brightness(1.3); }
@@ -262,8 +262,8 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .ring-icon { font-size: 22px; line-height: 1; }
 .ring-text { font-size: 11px; font-weight: 650; line-height: 1.05; max-width: 56px; text-align: center; }
 .ring-btn.on { background: color-mix(in srgb, var(--amber) 40%, var(--night)); }
-.ring-btn.chip { border-color: var(--chip); box-shadow: 0 0 14px color-mix(in srgb, var(--chip) 55%, transparent); }
-.ring-btn.chip .ring-icon { width: 20px; height: 20px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 10px var(--chip); font-size: 0; }
+.ring-btn.chip { border-color: var(--chip); box-shadow: 0 0 calc(14px * var(--glow)) color-mix(in srgb, var(--chip) calc(55% * var(--glow)), transparent); }
+.ring-btn.chip .ring-icon { width: 20px; height: 20px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 calc(10px * var(--glow)) var(--chip); font-size: 0; }
 .ring-btn.chip.on { background: color-mix(in srgb, var(--chip) 35%, var(--night)); border-width: 3px; }
 /* Nur beim Erscheinen des Rings, nicht bei jeder Änderung (z. B. Schalter an/aus) */
 .ring.enter .ring-btn { animation: ring-in 0.18s ease-out; }
@@ -278,7 +278,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .labbar .tools { flex: 0 1 auto; justify-content: flex-end; }
 .chips { display: flex; gap: 6px; }
 .chips button { padding: 6px 12px; border-color: color-mix(in srgb, var(--chip) 60%, transparent); }
-.chips button::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 8px var(--chip); vertical-align: -1px; }
+.chips button::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 calc(8px * var(--glow)) var(--chip); vertical-align: -1px; }
 .chips button.on { background: color-mix(in srgb, var(--chip) 25%, transparent); border-color: var(--chip); }
 
 @media (max-width: 860px), (orientation: portrait) {
