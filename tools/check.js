@@ -106,6 +106,32 @@ if (WW.optics) {
   expect('ungültige Zahl in einem Strahl', all.every((s) => [...s.a, ...s.b, s.dist].every(Number.isFinite)));
 }
 
+/* Vorlesen: Text wird fürs Ohr aufbereitet */
+if (WW.speech) {
+  const said = {
+    '6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂.': '6 C O 2 plus 6 H 2 O wird zu C 6 H 12 O 6 plus 6 O 2.',
+    'Es ist 4:30 Uhr.': 'Es ist 4 Uhr 30.',
+    'Vor etwa 13 000 Jahren.': 'Vor etwa 13000 Jahren.',
+    'Etwa 365 ¼ Tage, also 29 ½ Tage.': 'Etwa 365 und ein Viertel Tage, also 29 einhalb Tage.',
+    'Neumond → zunehmend → Vollmond': 'Neumond, dann zunehmend, dann Vollmond',
+    'Probier 1-, 2- und 5-Cent-Münzen, 3-mal.': 'Probier 1, 2 und 5 Cent-Münzen, 3 mal.',
+    'Es ist −3 Grad – brr!': 'Es ist minus 3 Grad, brr!',
+    'ca. 30 km/h, z. B. 5 °C': 'circa 30 Kilometer pro Stunde, zum Beispiel 5 Grad Celsius',
+    '13, 14, 15 …': '13, 14, 15 und so weiter.',
+    'Rechts hell (bei uns).': 'Rechts hell, bei uns.',
+    'Das Zeichen < heißt: −4 < 1.': 'Das Zeichen Kleiner-Zeichen heißt: minus 4 kleiner als 1.',
+  };
+  for (const [text, want] of Object.entries(said)) {
+    const got = WW.speech.spoken(text);
+    if (got !== want) problems.push(`Vorlesen: „${text}“ wird „${got}“ statt „${want}“`);
+  }
+  const s = WW.speech.sentences('Am 29. Februar ist Schaltjahr. Merke dir: Rechts hell!');
+  if (s.length !== 2) problems.push('Vorlesen: Sätze falsch getrennt: ' + JSON.stringify(s));
+  const v = (name, lang = 'de-DE') => WW.speech.score({ name, lang });
+  if (!(v('Microsoft Katja Online (Natural) - German (Germany)') > v('Microsoft Hedda - German (Germany)'))) problems.push('Vorlesen: natürliche Stimme nicht bevorzugt');
+  if (!(v('Anna (Premium)') > v('Anna') && v('Anna') > v('Grandma', 'de-DE'))) problems.push('Vorlesen: Stimmenreihenfolge auf dem Mac falsch');
+}
+
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }
 console.log('Alles in Ordnung.');

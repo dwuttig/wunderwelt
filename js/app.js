@@ -15,32 +15,15 @@
     return el;
   };
 
-  /* ---------- Vorlesen ---------- */
-  const speech = window.speechSynthesis;
-  let speakButton = null;
-  function stopSpeaking() {
-    if (speech) speech.cancel();
-    if (speakButton) { speakButton.textContent = '🔊 Vorlesen'; speakButton.classList.remove('active'); speakButton = null; }
-  }
-  /* Rechenzeichen so aussprechen, wie man sie in der Schule sagt */
-  const spoken = (text) => text.replace(/ · /g, ' mal ').replace(/(\d) : (\(?−?\d)/g, '$1 geteilt durch $2')
-    .replace(/ \+ /g, ' plus ').replace(/ − /g, ' minus ').replace(/−(?=\d)/g, 'minus ').replace(/ = /g, ' ist gleich ');
-
-  function speak(text, button) {
-    if (speakButton === button) { stopSpeaking(); return; }
-    stopSpeaking();
-    const u = new SpeechSynthesisUtterance(spoken(text));
-    u.lang = 'de-DE';
-    u.rate = 0.92;
-    const voices = speech.getVoices().filter((v) => v.lang.toLowerCase().startsWith('de'));
-    const voice = voices.find((v) => /natural|online/i.test(v.name)) || voices[0];
-    if (voice) u.voice = voice;
-    u.onend = u.onerror = () => { if (speakButton === button) stopSpeaking(); };
-    speakButton = button;
-    button.textContent = '⏹ Stopp';
-    button.classList.add('active');
-    speech.speak(u);
-  }
+  /* ---------- Vorlesen (js/speech.js) ---------- */
+  const speech = WW.speech.supported;
+  const speak = WW.speech.speak;
+  const stopSpeaking = WW.speech.stop;
+  /* Überschrift, jeder Absatz und „Wusstest du?“ als eigene Teile, damit dazwischen Pausen entstehen */
+  const parts = (...els) => els.flatMap((e) => {
+    const blocks = e.querySelectorAll ? [...e.querySelectorAll('p, li')] : [];
+    return blocks.length ? blocks.map((b) => b.textContent) : [e.textContent];
+  });
 
   /* ---------- Kacheln ---------- */
   const thumbs = new Map();
@@ -103,7 +86,7 @@
     const text = h('div', { class: 'scroll' }, counter, title, body, fact);
     const prev = h('button', { class: 'ghost', onclick: () => go(index - 1) }, '‹ Zurück');
     const next = h('button', { class: 'primary', onclick: () => index < lesson.steps.length - 1 ? go(index + 1) : go(0) });
-    const read = speech && h('button', { class: 'ghost', onclick: () => speak([title, body, fact].map((e) => e.textContent).join('. '), read) }, '🔊 Vorlesen');
+    const read = speech && h('button', { class: 'ghost', onclick: () => speak(parts(title, body, fact), read) }, '🔊 Vorlesen');
     const again = h('button', { class: 'ghost', onclick: () => stage.restart() }, '↻ Nochmal zeigen');
     const dots = h('div', { class: 'dots' }, ...lesson.steps.map((s, i) =>
       h('button', { 'aria-label': `Schritt ${i + 1}: ${s.title}`, title: s.title, onclick: () => go(i) })));
@@ -112,7 +95,7 @@
       crumbs([['Start', '#/'], [section.title, `#/${section.id}`], [topic.title, `#/${section.id}/${topic.id}`], [lesson.title]]),
       viewport,
       h('section', { class: 'panel glass', 'aria-live': 'polite' }, text,
-        h('div', { class: 'tools' }, read, again), dots,
+        h('div', { class: 'tools' }, read, speech && WW.speech.settings(h), again), dots,
         h('div', { class: 'steps' }, prev, next)),
       h('p', { class: 'hint' }, 'Mit dem Finger oder der Maus drehen')));
     stage.attach(frame);
@@ -165,14 +148,14 @@
   }
 
   /* Unterthemen mit lesson.play sind Werkbänke zum Ausprobieren statt Schritten.
-     play(element, { h, speak }) baut die Seite und darf eine Tastenfunktion liefern. */
+     play(element, { h, speak, voice }) baut die Seite und darf eine Tastenfunktion liefern. */
   function labPage(section, topic, lesson) {
     const main = h('main', { class: 'lab' },
       crumbs([['Start', '#/'], [section.title, `#/${section.id}`], [topic.title, `#/${section.id}/${topic.id}`], [lesson.title]]));
     ui.append(main);
     stage.pane = stage.caption = stage.onCalc = null;
     stage.show(() => {}, lesson.view);
-    return lesson.play(main, { h, speak: speech && speak }) || null;
+    return lesson.play(main, { h, speak: speech && speak, voice: () => speech && WW.speech.settings(h) }) || null;
   }
 
   /* ---------- Navigation ---------- */

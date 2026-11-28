@@ -313,3 +313,19 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
   .panel h2 { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Stimme einstellen ---------- */
+.tools { position: relative; }
+.voicebox { position: static; }
+.voicebox summary { list-style: none; cursor: pointer; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--edge); background: rgba(255, 255, 255, 0.05); font-size: 18px; }
+.voicebox summary::-webkit-details-marker { display: none; }
+.voicebox summary:hover, .voicebox[open] summary { border-color: var(--amber); }
+.voicepop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 6; width: min(320px, 100%); display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--night); border: 1px solid var(--edge); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
+.voicepop b { color: var(--amber); font-size: 14px; }
+.voicepop select { font: inherit; font-size: 16px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--edge); border-radius: 12px; padding: 8px 10px; min-height: 44px; max-width: 100%; }
+.voicepop select option { color: #000; }
+.voicepop .speeds { display: flex; gap: 6px; flex-wrap: wrap; }
+.voicepop .speeds button { padding: 6px 12px; }
+.voicepop .speeds button.on { background: color-mix(in srgb, var(--amber) 22%, transparent); border-color: var(--amber); }
+.voicepop .note { font-size: 13px; opacity: 0.8; }
+.labbar .voicepop { left: auto; right: 0; width: 320px; }

@@ -191,7 +191,7 @@
   }
 
   /* ---------- Die Werkbank ---------- */
-  function play(root, { h, speak }) {
+  function play(root, { h, speak, voice }) {
     const { optics } = WW;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const objects = [];
@@ -219,7 +219,7 @@
     /* Leiste unten: was das Teil macht und was man damit tun kann */
     const title = h('h2', {});
     const text = h('p', {});
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent, read) }, '🔊 Vorlesen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent], read) }, '🔊 Vorlesen');
     const turnL = h('button', { class: 'ghost', 'aria-label': 'Nach links drehen', onclick: () => turn(-15) }, '⟲ Drehen');
     const turnR = h('button', { class: 'ghost', 'aria-label': 'Nach rechts drehen', onclick: () => turn(15) }, 'Drehen ⟳');
     const remove = h('button', { class: 'ghost', onclick: () => { if (selected && selected !== lamp) take(selected); } }, '✕ Wegräumen');
@@ -229,7 +229,7 @@
     const clear = h('button', { class: 'ghost', onclick: () => { objects.splice(0, objects.length, lamp); select(null); changed(); } }, '↺ Alles wegräumen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
       h('div', { class: 'about' }, title, text),
-      h('div', { class: 'tools' }, turnL, turnR, remove, lights, bundle, read, clear));
+      h('div', { class: 'tools' }, turnL, turnR, remove, lights, bundle, read, voice && voice(), clear));
 
     root.append(inventory, bench, bar);
 

@@ -57,6 +57,15 @@ Physik › Licht › Lichtlabor (`topics/physik/licht/lichtlabor.js`) mit der
 2D-Strahlenrechnung in `js/engine/optics.js`. `tools/check.js` prüft dort
 Spiegel, Linsen und Prisma mit festen Beispielen.
 
+## Vorlesen
+
+`js/speech.js` (`WW.speech`) sucht die natürlichste deutsche Stimme des Geräts
+(Natural/Premium/Enhanced bevorzugt), spricht Satz für Satz mit kleinen Pausen
+und bereitet den Text fürs Ohr auf (`WW.speech.spoken`: Rechenzeichen,
+Uhrzeiten, Brüche, Formeln wie CO₂, Einheiten, Abkürzungen). Neue Schreibweisen
+in Texten dort ergänzen und in `tools/check.js` einen Beispielsatz dazuschreiben.
+Über 🗣️ neben „Vorlesen“ wählt man Stimme und Tempo (gemerkt im Browser).
+
 ## Welten (Stil je Fachgebiet bzw. Thema)
 
 | Welt | Hintergrund | benutzt von |
