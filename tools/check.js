@@ -252,6 +252,104 @@ if (WW.circuit) {
   expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
 }
 
+/* Rätselmodus (js/lab.js): gemeinsame Regeln für alle Labore + der Baustein selbst */
+if (WW.lab && WW.lab.riddles) {
+  const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
+  /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS]].filter((l) => l[1]);
+  for (const [lab, levels] of labs) {
+    expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
+    expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
+    for (const l of levels) {
+      expect(`${lab} ${l.id}: id, title, task, hint, allowed`, l.id && l.title && l.task && l.hint && l.allowed && typeof l.allowed === 'object');
+      const texts = [l.title, l.task, l.hint, l.win, ...(l.texts || [])].filter(Boolean);
+      expect(`${lab} ${l.id}: Texte sind Deutsch und ohne Rest`, texts.every((t) => !/undefined|\[object/.test(t)));
+    }
+  }
+  /* Der Baustein mit einem Spielzeug-Labor, ohne Browser */
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = { tag, hidden: !!attrs.hidden, textContent: '', innerHTML: '', onclick: attrs.onclick, kids, style: {}, toggles: {},
+      classList: { toggle(c, on) { e.toggles[c] = on; }, add() {}, remove() {} } };
+    return e;
+  };
+  const bench = el('div'), about = el('div');
+  const levels = [
+    { id: 'a', title: 'Eins', task: 'Aufgabe <b>eins</b>.', hint: 'Tipp eins.', allowed: { x: 1 } },
+    { id: 'b', title: 'Zwei', task: 'Aufgabe zwei.', hint: 'Tipp zwei.', allowed: {}, win: 'Juhu!' },
+  ];
+  let ok = false, loaded = 0, freed = 0;
+  const rd = WW.lab.riddles({
+    h: el, id: 'test', levels, bench, about, refresh: () => rd.refresh(),
+    load: () => { loaded++; return { built: true }; }, free: () => { freed++; },
+    check: () => ({ done: ok, ok: 1, total: 2, note: 'Hinweis.' }),
+  });
+  expect('Baustein: anfangs frei, Teile unbegrenzt', rd.active === null && rd.limit('x') === null && !rd.full('x', 5));
+  rd.modeBtn.onclick();
+  expect('Baustein: Knopf startet erste Stufe', rd.active && rd.active.index === 0 && loaded === 1 && rd.active.built.built && rd.el.hidden === false && about.hidden === true);
+  expect('Baustein: Inventar begrenzt', rd.limit('x') === 1 && rd.limit('y') === 0 && rd.full('x', 1) && !rd.full('x', 0));
+  rd.judge();
+  expect('Baustein: Fortschritt „Getroffen“', rd.el.kids[1].kids[2].innerHTML === 'Getroffen: <b>1</b> von <b>2</b>. Hinweis.' && !rd.active.won);
+  ok = true; rd.judge();
+  expect('Baustein: Erfolg wird gemerkt', rd.active.won && rd.solved.has('a') && rd.el.kids[1].kids[2].innerHTML === '⭐ Geschafft!' && bench.toggles.won === true);
+  rd.start(1); ok = true; rd.judge();
+  expect('Baustein: letzte Stufe, eigener Erfolgssatz', rd.active.last && rd.el.kids[1].kids[2].innerHTML.includes('alle'));
+  rd.modeBtn.onclick();
+  expect('Baustein: zurück zum freien Ausprobieren', rd.active === null && freed === 1 && about.hidden === false && rd.el.hidden === true);
+  const texts = WW.lab.riddleTexts(levels, { maxTotal: 2 });
+  expect('Baustein: Texte für die Vertonung', texts.includes('Rätsel 1: Eins') && texts.includes('Aufgabe <b>eins</b>. <i>Tipp:</i> Tipp eins.') && texts.includes('Getroffen: <b>1</b> von <b>2</b>.') && texts.includes('Juhu!'));
+}
+
+/* Stromlabor-Rätsel: Musterlösung löst, leeres Brett nicht, Fehlversuche nicht */
+if (WW.circuit && WW.circuit.LEVELS) {
+  const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor-Rätsel: ' + name); };
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of C.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      const state = () => {
+        const b = def.make(W, H);
+        return { b, parts: b.parts.slice(), wires: b.wires.slice() };
+      };
+      const judge = (st) => {
+        const res = C.analyze(st.parts, st.wires);
+        return def.check({ parts: st.parts, res, main: C.main(res) });
+      };
+      const st = state();
+      expect(name + ': leeres Brett löst es nicht', !judge(st).done);
+      const s = state(), sol = s.b.solve();
+      s.parts.push(...sol.parts); s.wires.push(...sol.wires);
+      expect(name + ': Musterlösung löst es', judge(s).done);
+      expect(name + ': Teile liegen im Bild', s.parts.every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
+      for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
+    }
+  }
+  /* Falsche Wege */
+  {
+    const [, , lv3, lv4] = [0, 0, C.LEVELS[2], C.LEVELS[3]];
+    const gummi = (() => {
+      const b = lv3.make(700, 480), [bat, lamp] = b.parts, g = { kind: 'gummi', x: 350, y: 130, rot: 0 };
+      const parts = [...b.parts, g], wires = [...b.wires, { a: [lamp, 1], b: [g, 1] }, { a: [g, 0], b: [bat, 0] }];
+      const res = C.analyze(parts, wires);
+      return lv3.check({ parts, res, main: C.main(res) });
+    })();
+    expect('Radiergummi löst „Leiter oder Nichtleiter“ nicht', !gummi.done);
+    const gegen = (() => {
+      const b = lv4.make(700, 480), [bat, lamp] = b.parts, b2 = { kind: 'batterie', x: 350, y: 130, rot: 0 };
+      const parts = [...b.parts, b2], wires = [{ a: [bat, 1], b: [lamp, 0] }, { a: [lamp, 1], b: [b2, 1] }, { a: [b2, 0], b: [bat, 0] }];
+      const res = C.analyze(parts, wires);
+      return lv4.check({ parts, res, main: C.main(res) });
+    })();
+    expect('Batterien gegeneinander lösen „Heller leuchten“ nicht', !gegen.done);
+    const direkt = (() => {
+      const lv = C.LEVELS[1], b = lv.make(700, 480), [bat, sw, lamp] = b.parts;
+      sw.on = true;
+      const wires = [{ a: [bat, 1], b: [lamp, 0] }, { a: [lamp, 1], b: [bat, 0] }];
+      const res = C.analyze(b.parts, wires);
+      return lv.check({ parts: b.parts, res, main: C.main(res) });
+    })();
+    expect('Kreis ohne Schalter löst „Der Schalter“ nicht (mit Hinweis)', !direkt.done && !!direkt.note);
+  }
+}
+
 /* Magnetlabor: Feld, Anziehen, Abstoßen, Kompass, Elektromagnet */
 if (WW.magnet) {
   const M = WW.magnet, expect = (name, ok) => { if (!ok) problems.push('Magnetlabor: ' + name); };

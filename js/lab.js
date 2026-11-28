@@ -1,6 +1,8 @@
-/* Wunderwelt – Bausteine für die Werkbänke (Lichtlabor, Stromlabor).
-   WW.lab.ring:   Ringmenü mit den Aktionen direkt am ausgewählten Teil.
-   WW.lab.pickUp: Teil aus dem Inventar ziehen, ein Bild folgt dem Finger. */
+/* Wunderwelt – Bausteine für die Werkbänke (alle Labore).
+   WW.lab.ring:         Ringmenü mit den Aktionen direkt am ausgewählten Teil.
+   WW.lab.pickUp:       Teil aus dem Inventar ziehen, ein Bild folgt dem Finger.
+   WW.lab.riddles:      Rätselmodus (Knopf, Stufen, Tipp, Speichern, Erfolg) für jedes Labor.
+   WW.lab.riddleTexts:  alle festen Rätseltexte, damit sie vertont werden können. */
 (function (WW) {
   'use strict';
 
@@ -143,5 +145,129 @@
     return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   };
 
-  WW.lab = { ring, layout, pickUp, over };
+  /* ---------- Rätselmodus ----------
+     Jedes Labor beschreibt seine Rätsel als Liste von Stufen und bekommt von
+     WW.lab.riddles die ganze Bedienung: Knopf „🧩 Rätsel“, Stufenliste, Aufgabe,
+     Tipp, „Getroffen x von y“, „⭐ Geschafft!“, „Nächstes Rätsel“, gelöste Stufen
+     im Browser gemerkt. Was Aufbau und Prüfung angeht, entscheidet das Labor.
+
+     Stufe: { id, title, task, hint, allowed: { teil: anzahl }, win?, texts?, … }
+       task / hint  Aufgabe und Tipp (HTML, feste Sätze → werden vertont)
+       allowed      Inventar in diesem Rätsel (fehlende Teile sind versteckt)
+       win          eigener Erfolgssatz (sonst „⭐ Geschafft!“)
+       texts        weitere feste Sätze dieser Stufe (z. B. Statusmeldungen)
+       Alles Weitere (make, solution, check …) liest nur das Labor. */
+  const WIN = '⭐ Geschafft!', ALL = '🏆 Super! Du hast <b>alle Rätsel</b> gelöst!';
+  const heading = (i, def) => 'Rätsel ' + (i + 1) + ': ' + def.title;
+  const taskHtml = (def, hint) => def.task + (hint ? ' <i>Tipp:</i> ' + def.hint : '');
+  const score = (ok, total) => 'Getroffen: <b>' + ok + '</b> von <b>' + total + '</b>.';
+
+  /* Alle festen Texte der Stufen als Liste für WW.speech.known(...).
+     maxTotal: größte Zielzahl bei „Getroffen x von y“; notes: Zusatzsätze dazu. */
+  function riddleTexts(levels, { win, maxTotal = 0, notes = [] } = {}) {
+    const out = [WIN, ALL, win, ...notes];
+    levels.forEach((d, i) => out.push(heading(i, d), d.task, taskHtml(d, true), d.win, ...(d.texts || [])));
+    for (let total = 1; total <= maxTotal; total++) for (let ok = 0; ok < total; ok++) out.push(score(ok, total));
+    return out.filter(Boolean);
+  }
+
+  /* opts:
+       h, id           Bauhelfer der App; id des Labors (Speicher: wunderwelt-<id>-raetsel)
+       levels          die Stufen (s. o.)
+       bench, about    Werkbank (bekommt .won) und der Normaltext der Leiste (wird im Rätsel versteckt)
+       refresh()       zeichnet die Leiste des Labors neu (ruft rd.refresh() auf)
+       load(def, a)    baut das Rätsel auf der Werkbank auf (gesperrte Teile, Ziele …) und gibt
+                       den Aufbau zurück (landet in rd.active.built); a = rd.active
+       free()          stellt die freie Werkbank wieder her
+       check(a)        nach jeder Änderung: { done, ok?, total?, note?, status? }
+                       status = fertiger Meldungstext, sonst „Getroffen ok von total“ + note
+       win             Standard-Erfolgssatz;  samples: längste Statustexte (für die Höhe der Leiste)
+     Ergebnis rd: el (in die Leiste legen), modeBtn, active (null = frei), solved, hintShown,
+       start(i), free(), judge(), refresh(), limit(teil), full(teil, anzahl), measure(tall),
+       speak() (Teile zum Vorlesen). */
+  function riddles({ h, id, levels, bench, about, refresh, load, free, check, win = WIN, samples = [] }) {
+    const SAVE = 'wunderwelt-' + id + '-raetsel';
+    const read = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || []; } catch (e) { return []; } };
+    const solved = new Set(read());
+    const rd = { active: null, hintShown: false, solved };
+
+    const rTitle = h('h2', {});
+    const rText = h('p', {});
+    const rStatus = h('p', { class: 'status' });
+    const hintBtn = h('button', { class: 'ghost', onclick: () => { rd.hintShown = true; refresh(); } }, '💡 Tipp');
+    const nextBtn = h('button', { class: 'primary', onclick: () => rd.start(rd.active.index + 1) }, 'Nächstes Rätsel ➜');
+    const levelBtns = levels.map((l, i) => h('button', { class: 'ghost', title: l.title, 'aria-label': 'Rätsel ' + (i + 1) + ': ' + l.title, onclick: () => rd.start(i) }, String(i + 1)));
+    const el = h('div', { class: 'riddle', hidden: true },
+      h('div', { class: 'levels', role: 'group', 'aria-label': 'Rätsel wählen' }, ...levelBtns),
+      h('div', { class: 'task' }, rTitle, rText, rStatus),
+      h('div', { class: 'tools' }, hintBtn, nextBtn));
+    const modeBtn = h('button', { class: 'ghost', onclick: () => (rd.active ? rd.free() : rd.start(Math.max(0, levels.findIndex((l) => !solved.has(l.id))))) }, '🧩 Rätsel');
+    const set = (node, html) => { if (node.innerHTML !== html) node.innerHTML = html; };
+
+    Object.assign(rd, {
+      el, modeBtn,
+      /* Beschriftung und Zustand der Rätselleiste; das Labor ruft es in seinem refresh() */
+      refresh() {
+        const a = rd.active;
+        modeBtn.textContent = a ? '🔬 Frei ausprobieren' : '🧩 Rätsel';
+        el.hidden = !a;
+        about.hidden = !!a;
+        bench.classList.toggle('won', !!a && a.won);
+        if (!a) return;
+        rTitle.textContent = heading(a.index, a.def);
+        set(rText, taskHtml(a.def, rd.hintShown));
+        hintBtn.hidden = rd.hintShown;
+        levelBtns.forEach((b, i) => {
+          b.classList.toggle('on', i === a.index);
+          b.classList.toggle('done', solved.has(levels[i].id));
+        });
+      },
+      start(i) {
+        const def = levels[i];
+        if (!def) return;
+        rd.active = { index: i, def, built: null, won: false, last: i === levels.length - 1 };
+        rd.hintShown = false;
+        nextBtn.hidden = true;
+        set(rStatus, '');
+        rd.refresh();
+        rd.active.built = load(def, rd.active);
+      },
+      free() { rd.active = null; rd.hintShown = false; rd.refresh(); free(); },
+      /* Prüft den Stand (das Labor ruft es nach jeder Änderung der Werkbank) */
+      judge() {
+        const a = rd.active;
+        if (!a) return;
+        const r = check(a) || {};
+        a.won = !!r.done;
+        let msg;
+        if (a.won) {
+          if (!solved.has(a.def.id)) {
+            solved.add(a.def.id);
+            try { localStorage.setItem(SAVE, JSON.stringify([...solved])); } catch (e) { /* ohne Speicher geht es auch */ }
+          }
+          msg = a.last ? ALL : a.def.win || win;
+        } else {
+          msg = r.status != null ? r.status : r.total ? score(r.ok, r.total) + (r.note ? ' ' + r.note : '') : r.note || '';
+        }
+        set(rStatus, msg);
+        nextBtn.hidden = !a.won || a.last;
+        bench.classList.toggle('won', a.won);
+        levelBtns[a.index].classList.toggle('done', solved.has(a.def.id));
+      },
+      /* Inventar im Rätsel: erlaubte Anzahl eines Teils (null = frei, alles erlaubt) */
+      limit: (kind) => (rd.active ? rd.active.def.allowed[kind] || 0 : null),
+      full: (kind, count) => !!rd.active && count >= (rd.active.def.allowed[kind] || 0),
+      /* Höhe der Leiste: ruft tall() für jeden möglichen Text auf (längster gewinnt) */
+      measure(tall) {
+        if (!rd.active) return;
+        const keep = [rText.innerHTML, rStatus.innerHTML];
+        for (const l of levels) for (const s of samples.length ? samples : ['']) { rText.innerHTML = taskHtml(l, true); rStatus.innerHTML = s; tall(); }
+        [rText.innerHTML, rStatus.innerHTML] = keep;
+      },
+      speak: () => [rTitle.textContent, rText.textContent, rStatus.textContent],
+    });
+    return rd;
+  }
+
+  WW.lab = { ring, layout, pickUp, over, riddles, riddleTexts };
 })(window.WW);

@@ -23,7 +23,7 @@
 
   /* ---------- Texte ---------- */
   const INFO = {
-    leer: 'Zieh <b>Batterie</b>, <b>Lampe</b> und <b>Schalter</b> aufs Brett. Zieh dann mit dem Finger von einem <b>Anschlusspunkt</b> (●) zum nächsten: So entsteht ein <b>Kabel</b>.',
+    leer: 'Zieh <b>Batterie</b>, <b>Lampe</b> und <b>Schalter</b> aufs Brett. Zieh dann mit dem Finger von einem <b>Anschlusspunkt</b> (●) zum nächsten: So entsteht ein <b>Kabel</b>. Probier auch die <b>Rätsel</b> aus!',
     batterie: 'Die <b>Batterie</b> schiebt den Strom an. Sie hat einen <b>Pluspol (+)</b> und einen <b>Minuspol (−)</b>. Ohne Batterie fließt kein Strom.',
     lampe: 'Die <b>Lampe</b> leuchtet, wenn Strom durch sie fließt. Sie braucht einen Weg hin und einen Weg zurück zur Batterie.',
     schalter: 'Der <b>Schalter</b> macht den Weg auf oder zu. Tippe ihn an, dann geht er an oder aus.',
@@ -47,7 +47,8 @@
     kurz: 'Ein Kreis nur aus Kabeln ist ein <b>Kurzschluss</b>. Das ist gefährlich! Bau immer eine Lampe ein.',
   };
   /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
-  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(MESSAGE), Object.values(WW.circuit.KINDS).map((k) => k.title));
+  if (WW.speech) WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(MESSAGE), Object.values(WW.circuit.KINDS).map((k) => k.title),
+    WW.lab.riddleTexts(WW.circuit.LEVELS));
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
@@ -230,7 +231,7 @@
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const parts = [], wires = [];
     let selected = null, view = [0, 0, 1, 1], scale = 1, hot = null;
-    let res = { loops: [], live: new Map(), liveWires: new Set() }, dirty = true, started = false;
+    let res = { loops: [], live: new Map(), liveWires: new Set() }, dirty = true, started = false, fitted = '';
 
     const canvas = h('canvas', { class: 'bench-canvas', 'aria-label': 'Werkbank für den Stromkreis' });
     const ctx = canvas.getContext('2d');
@@ -238,34 +239,61 @@
 
     const groups = {};
     for (const [id, k] of Object.entries(C.KINDS)) (groups[k.group] = groups[k.group] || []).push(id);
+    const itemEls = {}, sections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'Aufs Brett ziehen oder antippen'),
-      ...Object.entries(groups).map(([name, ids]) => h('section', {},
+      ...Object.entries(groups).map(([name, ids]) => { const el = h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: C.KINDS[id].title }, icon(id), h('span', {}, C.KINDS[id].title));
+          itemEls[id] = b;
           b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
             root, button: b, target: bench, picture: icon(id, Math.round(120 * scale)),
             drop: (at) => drop(id, at && toWorld({ clientX: at[0], clientY: at[1] })),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) drop(id, null); });
           return b;
-        })))));
+        }))); sections.push({ ids, el }); return el; }));
 
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak([title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { parts.length = 0; wires.length = 0; select(null); changed(); } }, '↺ Alles Löschen');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js, Stufen in js/engine/circuit-puzzles.js) */
+    const rd = WW.lab.riddles({
+      h, id: 'stromlabor', levels: C.LEVELS, bench, about,
+      samples: [...Object.values(MESSAGE), MESSAGE.fliesst + MESSAGE.schwach + MESSAGE.magnet, ...C.LEVELS.flatMap((l) => l.texts || [])],
+      refresh: () => refresh(),
+      load: (def) => {
+        fitBar();
+        const built = def.make(view[2], view[3]);
+        built.parts.forEach((p) => { p.locked = true; });
+        built.wires.forEach((w) => { w.locked = true; });
+        parts.splice(0, parts.length, ...built.parts);
+        wires.splice(0, wires.length, ...built.wires);
+        select(null); changed();
+        return built;
+      },
+      free: () => startFree(),
+      check: (a) => {
+        const m = C.main(res), r = a.def.check({ parts, res, main: m });
+        return { done: r.done, status: r.note || message() };
+      },
+    });
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : [title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
+    const clear = h('button', { class: 'ghost', onclick: () => { parts.splice(0, parts.length, ...parts.filter((p) => p.locked)); wires.splice(0, wires.length, ...wires.filter((w) => w.locked)); select(null); changed(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
-      h('div', { class: 'tools' }, read, voice && voice(), clear));
+      rd.el,
+      about,
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
     const isWire = (o) => !!o && !!o.a;
     function actions(o) {
+      /* Feste Teile eines Rätsels: nur der Schalter lässt sich bedienen */
+      if (o.locked) return o.kind === 'schalter' ? [{ id: 'an', icon: o.on ? '⏻' : '⏼', label: o.on ? 'Ausschalten' : 'Einschalten', short: o.on ? 'Aus' : 'An', on: o.on, run: () => { o.on = !o.on; changed(); } }] : [];
       if (isWire(o)) return [{ id: 'weg', icon: '🗑', label: 'Kabel wegräumen', short: 'Weg', run: () => takeWire(o) }];
       const list = [
         { id: 'links', icon: '⟲', label: 'Nach links drehen', short: 'Links', run: () => turn(-1) },
@@ -277,7 +305,7 @@
       return list;
     }
 
-    function explain() {
+    function message() {
       const m = C.main(res);
       let s = '';
       if (!parts.some((p) => p.kind === 'batterie')) s = MESSAGE.keine;
@@ -291,6 +319,10 @@
         else if (m.lamps.some((p) => p.kind === 'lampe')) s += m.brightness < 1 ? MESSAGE.schwach : m.brightness > 1 ? MESSAGE.stark : '';
         if (m.lamps.some((p) => p.kind === 'spule')) s += MESSAGE.magnet;
       }
+      return s;
+    }
+    function explain() {
+      const s = message();
       if (status.innerHTML !== s) status.innerHTML = s;
     }
     function refresh() {
@@ -298,13 +330,54 @@
       const name = NAMES[kind] || C.KINDS[kind].title;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
-      clear.hidden = !!selected || parts.length < 1;
+      clear.hidden = !!selected || !(parts.some((p) => !p.locked) || wires.some((w) => !w.locked));
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles Löschen';
+      rd.refresh();
+      updateInventory();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Teile, mit Rest-Anzahl */
+    function updateInventory() {
+      for (const { ids, el } of sections) {
+        let any = false;
+        for (const id of ids) {
+          const b = itemEls[id], limit = rd.limit(id);
+          const left = limit === null ? 1 : limit - parts.filter((o) => !o.locked && o.kind === id).length;
+          b.hidden = limit === 0;
+          b.disabled = left <= 0;
+          const label = C.KINDS[id].title + (limit ? ' ×' + Math.max(0, left) : '');
+          if (b.lastChild.textContent !== label) b.lastChild.textContent = label;
+          if (limit !== 0) any = true;
+        }
+        el.hidden = !any;
+      }
+    }
+    /* Die Leiste bekommt die Höhe ihres längsten Textes, damit die festen Teile eines Rätsels nicht verrutschen */
+    function fitBar() {
+      bar.style.minHeight = '';
+      const keep = [title.textContent, text.innerHTML, status.innerHTML];
+      let max = 0;
+      const tall = () => { max = Math.max(max, bar.offsetHeight); };
+      if (!rd.active) {
+        const longest = Object.values(MESSAGE).sort((a, b) => b.length - a.length).slice(0, 3);
+        for (const k of Object.keys(INFO)) for (const m of longest) { title.textContent = NAMES[k] || C.KINDS[k].title; text.innerHTML = INFO[k]; status.innerHTML = m; tall(); }
+      }
+      rd.measure(tall);
+      [title.textContent, text.innerHTML, status.innerHTML] = keep;
+      bar.style.minHeight = max + 'px';
+    }
+    /* Freie Werkbank: Batterie und Lampe liegen schon bereit */
+    function startFree() {
+      refresh(); fitBar();
+      parts.splice(0, parts.length, { kind: 'batterie', x: view[2] * 0.28, y: view[3] * 0.5, rot: 0 }, { kind: 'lampe', x: view[2] * 0.72, y: view[3] * 0.5, rot: 0 });
+      wires.length = 0;
+      select(null); changed();
     }
     function changed() { dirty = true; refresh(); }
     function select(o) { selected = o; refresh(); }
-    function turn(n) { if (selected && !isWire(selected)) { selected.rot = ((selected.rot || 0) + n + 4) % 4; changed(); } }
-    function takeWire(w) { wires.splice(wires.indexOf(w), 1); if (selected === w) select(null); changed(); }
+    function turn(n) { if (selected && !isWire(selected) && !selected.locked) { selected.rot = ((selected.rot || 0) + n + 4) % 4; changed(); } }
+    function takeWire(w) { if (w.locked) return; wires.splice(wires.indexOf(w), 1); if (selected === w) select(null); changed(); }
     function take(o) {
+      if (o.locked) return;
       parts.splice(parts.indexOf(o), 1);
       for (const w of wires.slice()) if (w.a[0] === o || w.b[0] === o) wires.splice(wires.indexOf(w), 1);
       if (selected === o) select(null);
@@ -315,6 +388,7 @@
 
     /* Neues Teil aufs Brett legen. Ohne Ort: erster freier Platz. */
     function drop(kind, at) {
+      if (rd.full(kind, parts.filter((x) => !x.locked && x.kind === kind).length)) return;
       const o = { kind, x: 0, y: 0, rot: 0, on: false };
       if (at) [o.x, o.y] = at;
       else {
@@ -353,6 +427,7 @@
       const port = portAt(pt, 26);
       if (port) {
         const old = wireAt(port.part, port.idx);
+        if (old && old.locked) { drag = null; return; }
         let from = { part: port.part, idx: port.idx };
         /* Belegter Anschluss: das Kabel wird abgezogen, man hält das andere Ende */
         if (old) { from = old.a[0] === port.part && old.a[1] === port.idx ? { part: old.b[0], idx: old.b[1] } : { part: old.a[0], idx: old.a[1] }; wires.splice(wires.indexOf(old), 1); }
@@ -363,12 +438,16 @@
         return;
       }
       const o = [...parts].reverse().find((x) => onPart(x, pt));
-      if (o) {
+      if (o && o.locked) {
+        /* Fester Teil: nur der Schalter reagiert auf Antippen */
+        select(o);
+        if (o.kind === 'schalter') { o.on = !o.on; changed(); }
+      } else if (o) {
         select(o);
         drag = { mode: 'move', obj: o, id, dx: o.x - pt[0], dy: o.y - pt[1], from: pt, moved: false };
         canvas.setPointerCapture(id);
       } else {
-        select(wires.find((w) => nearPoly(wirePts(w), pt, 14)) || null);
+        select(wires.find((w) => !w.locked && nearPoly(wirePts(w), pt, 14)) || null);
       }
       dirty = true;
     });
@@ -411,14 +490,20 @@
       if (r.width < 2 || r.height < 2) return false;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(r.width * ratio), hh = Math.round(r.height * ratio);
+      const key = Math.round(r.width) + 'x' + Math.round(window.innerHeight);
+      if (fitted !== key && started) { fitted = key; fitBar(); }
       if (canvas.width !== w || canvas.height !== hh) {
         canvas.width = w; canvas.height = hh;
         scale = Math.min(1, r.width / 700, r.height / 480);
+        const old = view;
         view = [0, 0, r.width / scale, r.height / scale];
         if (!started) {
           started = true;
-          parts.push({ kind: 'batterie', x: view[2] * 0.28, y: view[3] * 0.5, rot: 0 }, { kind: 'lampe', x: view[2] * 0.72, y: view[3] * 0.5, rot: 0 });
-          refresh();
+          fitted = key;
+          startFree();
+        } else if (rd.active) {
+          /* Rätsel: Bild wurde größer oder kleiner, alle Teile mitnehmen */
+          parts.forEach((p) => { p.x *= view[2] / old[2]; p.y *= view[3] / old[3]; });
         }
         parts.forEach(keep);
         dirty = true;
@@ -435,7 +520,7 @@
       last = now;
       if (!resize()) return;
       const moving = drag && drag.mode === 'move' && drag.moved ? drag.obj : null;
-      if (dirty) { res = C.analyze(parts.filter((p) => p !== moving), wires); for (const [p, n] of res.poles) p.pole = n; explain(); dirty = false; }
+      if (dirty) { res = C.analyze(parts.filter((p) => p !== moving), wires); for (const [p, n] of res.poles) p.pole = n; explain(); dirty = false; rd.judge(); }
       ctx.clearRect(0, 0, view[2], view[3]);
       /* Punkteraster */
       ctx.fillStyle = 'rgba(160, 205, 255, 0.16)';
@@ -476,6 +561,7 @@
     return (key) => {
       if (!selected) return;
       if (isWire(selected)) { if (key === 'Delete' || key === 'Backspace') takeWire(selected); return; }
+      if (selected.locked) return;
       if (key === 'ArrowLeft') turn(-1);
       if (key === 'ArrowRight') turn(1);
       if (key === 'Delete' || key === 'Backspace') take(selected);
