@@ -268,6 +268,8 @@ if (WW.magnet) {
   /* Feldlinien enden am Südpol */
   const L = M.lines([bar(500)], [0, 0, 1000, 1000]);
   expect('Feldlinien laufen zum Südpol', L.length > 6 && L.filter((l) => l.end === 'sued' || l.end === 'magnet').length >= L.length / 2 && L.every((l) => l.pts.every((p) => p.every(Number.isFinite))));
+}
+
 /* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
 if (WW.buoyancy) {
   const B = WW.buoyancy, expect = (name, ok) => { if (!ok) problems.push('Schwimmlabor: ' + name); };
