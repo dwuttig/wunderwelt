@@ -72,6 +72,13 @@ Drittes Beispiel: Physik › Kräfte › Schwimmlabor (Gegenstände ins Wasserbe
 ziehen, Flüssigkeit am Becken per Ringmenü wählen, Pegel steigt; Rechnung in
 `js/engine/buoyancy.js`, in `tools/check.js` geprüft).
 
+Viertes Beispiel: Biologie › Pflanzen › Pflanzenlabor (`topics/biologie/pflanzen/pflanzenlabor.js`):
+Samen, Licht, Wasser, Erde und Wärme aus dem Inventar auf die Werkbank ziehen, mit
+dem Zeitraffer-Regler (0–30 Tage) wächst die Pflanze oder verkümmert. Rechnung in
+`js/engine/plant.js` (Faktoren für Licht, Wasser, Wärme, Erde; `simulate` rechnet immer
+vom Samen bis zum Tag), in `tools/check.js` geprüft. Texte sind feste Sätze und mit
+`WW.speech.known` angemeldet.
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`) und einen **Rätselmodus**: `js/engine/puzzles.js` hat die Stufen

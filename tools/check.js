@@ -270,6 +270,26 @@ if (WW.magnet) {
   expect('Feldlinien laufen zum Südpol', L.length > 6 && L.filter((l) => l.end === 'sued' || l.end === 'magnet').length >= L.length / 2 && L.every((l) => l.pts.every((p) => p.every(Number.isFinite))));
 }
 
+/* Pflanzenlabor: Wächst die Pflanze, oder verkümmert sie? */
+if (WW.plant) {
+  const P = WW.plant, expect = (name, ok) => { if (!ok) problems.push('Pflanzenlabor: ' + name); };
+  const base = { seed: 'bohne', soil: 'erde', light: 1, water: 1, temp: 20 };
+  const at = (c, d) => P.simulate({ ...base, ...c }, d);
+  const best = at({}, 30);
+  expect('beste Bedingungen: blüht, gesund', best.stage === 'bluete' && best.health > 0.95 && best.flower > 0.8);
+  expect('Wachstum nimmt mit der Zeit zu', [0, 5, 10, 15, 20].every((d, i, a) => !i || at({}, d).m >= at({}, a[i - 1]).m) && at({}, 0).stage === 'samen');
+  expect('Dunkel: langer blasser Trieb, dann verkümmert', at({ light: 0 }, 8).etio && at({ light: 0 }, 8).stage === 'dunkel' && at({ light: 0 }, 30).dead && at({ light: 0 }, 30).m < 0.1);
+  expect('Wenig Licht wächst langsamer', at({ light: 0.3 }, 20).m < best.m * 0.6 && !at({ light: 0.3 }, 30).dead);
+  expect('Ohne Gießen: keimt kurz, dann vertrocknet', at({ water: 0 }, 30).dead && P.reason(at({ water: 0 }, 30), { ...base, water: 0 }) === 'trocken');
+  expect('Zu viel Wasser schadet', at({ water: 2.5 }, 30).health < 0.6 && P.reason(at({ water: 2.5 }, 30), { ...base, water: 2.5 }) === 'nass');
+  expect('Kälte: Samen keimt nicht', !at({ temp: 3 }, 30).germinated && P.reason(at({ temp: 3 }, 30), { ...base, temp: 3 }) === 'samenKalt');
+  expect('Hitze: Samen keimt kaum', !at({ temp: 40 }, 15).germinated);
+  expect('Sand wächst schlechter, Sand mit mehr Wasser besser', at({ soil: 'sand' }, 24).m < at({}, 24).m && at({ soil: 'sand', water: 1.6 }, 24).m > at({ soil: 'sand' }, 24).m);
+  expect('Kresse ist schneller, Sonnenblume langsamer', at({ seed: 'kresse' }, 12).m > at({}, 12).m && at({ seed: 'sonnenblume' }, 12).m < at({}, 12).m);
+  expect('Leerer Topf bleibt leer', at({ seed: null }, 30).stage === 'leer');
+  expect('Alle Zahlen gültig', [0, 7, 30].every((d) => ['m', 'health', 'f', 'stretch', 'reserve'].every((k) => Number.isFinite(at({ temp: 28, light: 0.5 }, d)[k]))));
+}
+
 /* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
 if (WW.buoyancy) {
   const B = WW.buoyancy, expect = (name, ok) => { if (!ok) problems.push('Schwimmlabor: ' + name); };
