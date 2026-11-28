@@ -197,26 +197,37 @@
     ctx.restore();
   }
 
-  /* Feldlinien mit kleinen Pfeilen in Feldrichtung; sie wandern langsam */
-  function drawLines(ctx, lines, time, calm) {
+  /* Feldlinien mit kleinen Pfeilen in Feldrichtung. Die Pfeile gleiten gleichmäßig
+     mit der Zeit entlang der Linie (Punkte liegen 6 Bildpunkte auseinander). Der Linienzug wird
+     einmal als Path2D gebaut und danach nur noch gezeichnet. */
+  const STEP = 6;
+  function buildLines(lines) {
+    const path = new Path2D();
+    for (const l of lines) {
+      l.pts.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
+    }
+    return path;
+  }
+  function drawLines(ctx, lines, path, time, calm) {
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(150, 200, 255, 0.55)'; ctx.lineWidth = 2;
-    for (const l of lines) {
-      ctx.beginPath();
-      l.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-      ctx.stroke();
-    }
+    ctx.stroke(path);
     ctx.fillStyle = 'rgba(200, 228, 255, 0.85)';
-    const gap = 16, shift = calm ? 0 : Math.floor(time * 4) % gap;
+    const gap = 90, shift = calm ? 0 : (time * 28) % gap;
+    ctx.beginPath();
     for (const l of lines) {
-      for (let i = 6 + shift; i < l.pts.length - 2; i += gap) {
-        const p = l.pts[i], q = l.pts[i + 1], d = Math.atan2(q[1] - p[1], q[0] - p[0]);
-        ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(d);
-        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
-        ctx.restore();
+      const n = l.pts.length;
+      for (let s = shift + 30; s < (n - 2) * STEP; s += gap) {
+        const i = Math.floor(s / STEP), f = s / STEP - i, p = l.pts[i], q = l.pts[i + 1];
+        const x = p[0] + (q[0] - p[0]) * f, y = p[1] + (q[1] - p[1]) * f, d = Math.atan2(q[1] - p[1], q[0] - p[0]), c = Math.cos(d), sn = Math.sin(d);
+        ctx.moveTo(x + 6 * c, y + 6 * sn);
+        ctx.lineTo(x - 4 * c + 5 * sn, y - 4 * sn - 5 * c);
+        ctx.lineTo(x - 4 * c - 5 * sn, y - 4 * sn + 5 * c);
+        ctx.closePath();
       }
     }
+    ctx.fill();
     ctx.restore();
   }
 
@@ -261,7 +272,7 @@
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const objs = [];
     let selected = null, view = [0, 0, 1, 1], scale = 1, started = false;
-    let showLines = true, showFilings = false, contacts = [], lines = [], dust = [], drawn = '';
+    let showLines = true, showFilings = false, contacts = [], lines = [], linePath = null, dust = [], drawn = '';
 
     const canvas = h('canvas', { class: 'bench-canvas', 'aria-label': 'Werkbank mit Magneten' });
     const ctx = canvas.getContext('2d');
@@ -457,10 +468,11 @@
       for (let i = 0; i < n; i++) contacts = M.step(objs, dt / n, held, area());
       explain();
       /* Feldlinien und Späne nur neu rechnen, wenn sich ein Magnet verändert hat */
-      const key = objs.filter(M.active).map((o) => [o.x, o.y, o.angle, M.strength(o)].map((v) => Math.round(v * 10)).join()).join('|') + showLines + showFilings + view[2] + view[3];
+      const key = objs.filter(M.active).map((o) => [o.x, o.y, o.angle, M.strength(o)].map((v) => Math.round(v)).join()).join('|') + showLines + showFilings + view[2] + view[3];
       if (key !== drawn) {
         drawn = key;
         lines = showLines ? M.lines(objs, view) : [];
+        linePath = buildLines(lines);
         dust = showFilings ? filings(objs, view) : [];
       }
       ctx.clearRect(0, 0, view[2], view[3]);
@@ -472,7 +484,7 @@
       ctx.fillText('↑ Norden', view[2] - 14, 22);
       ctx.restore();
       if (showFilings) drawFilings(ctx, dust);
-      if (showLines) drawLines(ctx, lines, time, calm);
+      if (showLines) drawLines(ctx, lines, linePath, time, calm);
       for (const o of objs) drawPart(ctx, o);
       if (selected) drawSelection(ctx, selected);
       if (selected && !held) {

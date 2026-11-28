@@ -211,7 +211,7 @@
   function lines(objs, area) {
     const list = allPoles(objs), out = [];
     const solid = objs.filter((o) => KINDS[o.kind].magnet);
-    const margin = 60, len = 6;
+    const margin = 60, len = 6; /* len: Schrittweite, auch von der Animation benutzt */
     for (const { o, p } of list) {
       if (p[2] <= 0) continue;
       const n = Math.round(14 * Math.min(1.2, Math.sqrt(p[2])));
