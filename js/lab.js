@@ -44,29 +44,46 @@
 
     function build(actions) {
       el.replaceChildren(...actions.map((a) => {
-        const b = h('button', { class: 'ring-btn', type: 'button', title: a.label, 'aria-label': a.label },
-          h('span', { class: 'ring-icon', 'aria-hidden': 'true' }, a.icon),
-          h('span', { class: 'ring-text' }, a.short || a.label));
-        if (a.color) b.style.setProperty('--chip', a.color);
-        b.classList.toggle('chip', !!a.color);
+        const b = h('button', { class: 'ring-btn', type: 'button' },
+          h('span', { class: 'ring-icon', 'aria-hidden': 'true' }),
+          h('span', { class: 'ring-text' }));
         /* Nicht durch die Werkbank fallen lassen: sonst wählt der Tipp ein anderes Teil */
         b.addEventListener('pointerdown', (e) => e.stopPropagation());
-        b.addEventListener('click', (e) => { e.stopPropagation(); a.run(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); b.action.run(); });
         return b;
       }));
       buttons = [...el.children];
+    }
+    /* Beschriftung und Zustand nur ändern, die Knöpfe bleiben stehen */
+    function update(actions) {
+      actions.forEach((a, i) => {
+        const b = buttons[i];
+        b.action = a;
+        if (b.title !== a.label) { b.title = a.label; b.setAttribute('aria-label', a.label); }
+        const icon = b.children[0], txt = b.children[1], short = a.short || a.label;
+        if (icon.textContent !== a.icon) icon.textContent = a.icon;
+        if (txt.textContent !== short) txt.textContent = short;
+        if (a.color) b.style.setProperty('--chip', a.color); else b.style.removeProperty('--chip');
+        b.classList.toggle('chip', !!a.color);
+        b.classList.toggle('on', !!a.on);
+        b.setAttribute('aria-pressed', a.on === undefined ? 'false' : String(!!a.on));
+      });
+    }
+    /* Einblendung nur, wenn der Ring neu erscheint, nicht bei jeder Änderung */
+    function enter() {
+      el.classList.remove('enter');
+      void el.offsetWidth;
+      el.classList.add('enter');
     }
 
     return {
       el,
       /* Zeigt die Aktionen um den Punkt (x, y) in Punkten der Werkbank, r: Abstand vom Teil */
       show(actions, x, y, r, first) {
-        const k = actions.map((a) => a.id + ':' + (a.icon || '') + ':' + (a.short || a.label)).join('|');
+        const k = actions.map((a) => a.id).join('|');
+        const fresh = el.hidden || k !== key;
         if (k !== key) { build(actions); key = k; at = null; }
-        actions.forEach((a, i) => {
-          buttons[i].classList.toggle('on', !!a.on);
-          buttons[i].setAttribute('aria-pressed', a.on === undefined ? 'false' : String(!!a.on));
-        });
+        update(actions);
         const w = host.clientWidth, hh = host.clientHeight;
         const size = buttons[0] ? buttons[0].offsetWidth || SIZE : SIZE;
         const where = [x, y, r, w, hh, actions.length, first || 0].map((v) => Math.round(v)).join(',');
@@ -77,6 +94,7 @@
           });
         }
         el.hidden = !actions.length;
+        if (fresh) enter();
       },
       hide() { el.hidden = true; },
     };
