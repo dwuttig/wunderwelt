@@ -14,6 +14,7 @@
     batterie: { title: 'Batterie', group: 'Strom', source: true },
     lampe: { title: 'Lampe', group: 'Strom', load: true },
     schalter: { title: 'Schalter', group: 'Strom', switch: true },
+    spule: { title: 'Elektromagnet', group: 'Strom', load: true, magnet: true },
     klammer: { title: 'Büroklammer', group: 'Zum Testen' },
     gummi: { title: 'Radiergummi', group: 'Zum Testen', blocks: true },
   };
@@ -26,7 +27,8 @@
 
   /* Ergebnis: Liste der Kreise, die an einer Batterie hängen.
      state: 'fliesst' | 'gesperrt' (Schalter aus, Gummi) | 'gegeneinander' | 'offen'
-     path: { part, entry, exit, wire } je Teil; wire führt vom Ausgang zum nächsten Teil. */
+     path: { part, entry, exit, wire } je Teil; wire führt vom Ausgang zum nächsten Teil.
+     poles: Elektromagnet → 1 (Nordpol bei Anschluss 1) oder −1 (Nordpol bei Anschluss 0). */
   function analyze(parts, wires) {
     const known = new Set(parts);
     const peer = new Map(parts.map((p) => [p, [null, null]]));
@@ -67,12 +69,17 @@
       });
     }
     /* Teile und Kabel im fließenden Kreis; Lampen mit ihrer Helligkeit */
-    const live = new Map(), liveWires = new Set();
+    const live = new Map(), liveWires = new Set(), poles = new Map();
     for (const l of loops) {
       if (l.state !== 'fliesst') continue;
-      for (const s of l.path) { live.set(s.part, KINDS[s.part.kind].load ? l.brightness : 1); if (s.wire) liveWires.add(s.wire); }
+      for (const s of l.path) {
+        live.set(s.part, KINDS[s.part.kind].load ? l.brightness : 1);
+        if (s.wire) liveWires.add(s.wire);
+        /* Elektromagnet: Fließt der Strom von Anschluss 0 nach 1, liegt der Nordpol bei Anschluss 1 */
+        if (KINDS[s.part.kind].magnet) poles.set(s.part, (s.entry === 0) !== l.reversed ? 1 : -1);
+      }
     }
-    return { loops, live, liveWires };
+    return { loops, live, liveWires, poles };
   }
 
   /* Der wichtigste Kreis für die Erklärung: fließend vor gesperrt vor offen */

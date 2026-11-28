@@ -177,8 +177,64 @@ if (WW.circuit) {
   expect('zwei Lampen leuchten schwächer', lampLight(r) === 0.5);
   /* Anschlusspunkte drehen mit */
   expect('Anschlusspunkte folgen der Drehung', Math.abs(C.pos({ x: 0, y: 0, rot: 1 }, 1)[1] - C.REACH) < 1e-9 && Math.abs(C.pos({ x: 0, y: 0, rot: 1 }, 0)[1] + C.REACH) < 1e-9);
+  /* Elektromagnet im Kreis: wird magnetisch, Pole tauschen mit der Stromrichtung */
+  t = build({ lamp: { kind: 'spule' } }); r = C.analyze(t.parts, t.W);
+  expect('Elektromagnet im geschlossenen Kreis ist an', r.loops[0].state === 'fliesst' && r.poles.get(t.P.lamp) === 1);
+  t = build({ lamp: { kind: 'spule' } }); t.W[0] = { a: [t.P.bat, 1], b: [t.P.lamp, 1] }; t.W[1] = { a: [t.P.lamp, 0], b: [t.P.sw, 1] };
+  r = C.analyze(t.parts, t.W);
+  expect('Elektromagnet andersherum angeschlossen: Pole getauscht', r.poles.get(t.P.lamp) === -1);
+  t = build({ lamp: { kind: 'spule' }, sw: { on: false } }); r = C.analyze(t.parts, t.W);
+  expect('Elektromagnet ohne Strom ist aus', r.poles.size === 0);
   const pts = WW.lab.layout(4, 30, 30, 90, 400, 300);
   expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
+}
+
+/* Magnetlabor: Feld, Anziehen, Abstoßen, Kompass, Elektromagnet */
+if (WW.magnet) {
+  const M = WW.magnet, expect = (name, ok) => { if (!ok) problems.push('Magnetlabor: ' + name); };
+  const area = [0, 0, 2000, 2000];
+  const run = (objs, secs = 3) => { let c = []; for (let t = 0; t < secs; t += 1 / 120) c = M.step(objs, 1 / 120, null, area); return c; };
+  const bar = (x, angle = 0) => ({ kind: 'stabmagnet', x, y: 500, angle });
+  /* Nordpol rechts: über der Mitte zeigt das Feld vom Nordpol zum Südpol, also nach links */
+  let b = M.field([bar(500)], [500, 380]);
+  expect('Feld läuft außen vom Nordpol zum Südpol', b[0] < 0 && Math.abs(b[1]) < 1e-9);
+  /* Kompass rechts vom Nordpol zeigt vom Magneten weg */
+  let c = { kind: 'kompass', x: 680, y: 500 };
+  run([bar(500), c]);
+  expect('Kompass zeigt vom Nordpol weg', c.needle > -0.6 && c.needle < 0.1);
+  c = { kind: 'kompass', x: 500, y: 500 };
+  run([c]);
+  expect('Kompass ohne Magnet zeigt nach Norden (oben)', Math.abs(c.needle + Math.PI / 2) < 0.05);
+  /* Nordpol vor Südpol: ziehen sich an und berühren sich */
+  let m1 = bar(500), m2 = bar(700), con = run([m1, m2]);
+  expect('verschiedene Pole ziehen sich an', con.length === 1 && Math.abs(m2.x - m1.x - 124) < 1);
+  m1 = bar(500); m2 = bar(700, Math.PI); run([m1, m2]);
+  expect('gleiche Pole stoßen sich ab', m2.x - m1.x > 260);
+  m1 = bar(500); m2 = bar(1000); run([m1, m2]);
+  expect('weit entfernte Magnete bleiben liegen', m1.x === 500 && m2.x === 1000);
+  /* Eisen wird angezogen, Kupfer, Gummi und Holz nicht */
+  for (const kind of ['klammer', 'nagel', 'kupfer', 'gummi', 'holz']) {
+    const m = bar(500), o = { kind, x: 640, y: 500, angle: 0 }, con2 = run([m, o]);
+    const iron = !!M.KINDS[kind].iron;
+    expect(kind + (iron ? ' wird angezogen' : ' bleibt liegen'), iron ? con2.length === 1 : o.x === 640 && m.x === 500);
+  }
+  const far = { kind: 'klammer', x: 800, y: 500, angle: 0 };
+  run([bar(500), far]);
+  expect('Büroklammer weit weg bleibt liegen', far.x === 800);
+  /* Elektromagnet: nur mit Strom ein Magnet, Umpolen tauscht die Pole */
+  const coil = (o) => ({ kind: 'elektromagnet', x: 500, y: 500, angle: 0, turns: 2, ...o });
+  expect('Elektromagnet aus hat kein Feld', M.field([coil({ on: false })], [500, 380])[0] === 0);
+  const fOn = M.field([coil({ on: true })], [500, 380]), fFlip = M.field([coil({ on: true, flip: true })], [500, 380]);
+  expect('Elektromagnet an hat ein Feld, Umpolen dreht es um', fOn[0] < 0 && fFlip[0] > 0);
+  const weak = M.field([coil({ on: true, turns: 1 })], [500, 380])[0], strong = M.field([coil({ on: true, turns: 3 })], [500, 380])[0];
+  expect('mehr Windungen: stärker', Math.abs(strong) > Math.abs(weak));
+  const n = { kind: 'nagel', x: 640, y: 500, angle: 0 };
+  expect('Elektromagnet an zieht Eisennagel an', run([coil({ on: true }), n]).length === 1);
+  const n2 = { kind: 'nagel', x: 640, y: 500, angle: 0 };
+  expect('Elektromagnet aus zieht nichts an', run([coil({ on: false }), n2]).length === 0 && n2.x === 640);
+  /* Feldlinien enden am Südpol */
+  const L = M.lines([bar(500)], [0, 0, 1000, 1000]);
+  expect('Feldlinien laufen zum Südpol', L.length > 6 && L.filter((l) => l.end === 'sued' || l.end === 'magnet').length >= L.length / 2 && L.every((l) => l.pts.every((p) => p.every(Number.isFinite))));
 }
 
 console.log(`${files.length} Dateien, ${steps} Schritte geprüft`);
