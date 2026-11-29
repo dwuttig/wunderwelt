@@ -57,7 +57,8 @@
     WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(STATUS), Object.values(M.KINDS).map((k) => k.title),
       'Er fällt.', 'Sie fällt.', 'Er steigt.', 'Sie steigt.', 'Er rollt.', 'Sie rollt.', 'Er rutscht.', 'Sie rutscht.',
       'Er fliegt.', 'Sie fliegt.', 'Er rollt die Rampe hinunter.', 'Sie rollt die Rampe hinunter.',
-      'Er rutscht die Rampe hinunter.', 'Sie rutscht die Rampe hinunter.');
+      'Er rutscht die Rampe hinunter.', 'Sie rutscht die Rampe hinunter.',
+      WW.lab.riddleTexts(M.LEVELS, { notes: Object.values(M.RIDDLE_STATUS) }));
   }
 
   /* ---------- Zeichnen ---------- */
@@ -148,32 +149,46 @@
     const ctx = canvas.getContext('2d');
     const bench = h('div', { class: 'bench glass' }, canvas);
 
+    const itemEls = {}, sections = [];
     const groups = {};
     for (const [id, k] of Object.entries(M.KINDS)) (groups[k.group] = groups[k.group] || []).push(id);
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'Auf die Werkbank ziehen oder antippen'),
-      ...Object.entries(groups).map(([name, ids]) => h('section', {},
+      ...Object.entries(groups).map(([name, ids]) => { const el = h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...ids.map((id) => {
-          const b = h('button', { class: 'item', 'data-kind': id, title: M.KINDS[id].title }, icon(id), h('span', {}, M.KINDS[id].title));
+          const b = itemEls[id] = h('button', { class: 'item', 'data-kind': id, title: M.KINDS[id].title }, icon(id), h('span', {}, M.KINDS[id].title));
           b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
             root, button: b, target: bench, picture: icon(id, Math.round(120 * scale)),
             drop: (at) => drop(id, at && toWorld({ clientX: at[0], clientY: at[1] })),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) drop(id, null); });
           return b;
-        })))));
+        }))); sections.push({ ids, el }); return el; }));
 
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
     const lupe = h('button', { class: 'ghost', 'aria-pressed': 'false', onclick: () => { slow = !slow; lupe.setAttribute('aria-pressed', String(slow)); lupe.textContent = slow ? '🐢 Zeitlupe an' : '🐢 Zeitlupe'; } }, '🐢 Zeitlupe');
-    const clear = h('button', { class: 'ghost', onclick: () => { items.length = 0; Object.assign(pend, { phi: 0, w: 0, trail: [], period: 0, lastCross: null }); select(null); refresh(); } }, '↺ Alles Löschen');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js, Stufen in js/engine/motion-puzzles.js) */
+    const bm = { world, items, pend, ob: M.newWatch() };
+    const rd = WW.lab.riddles({
+      h, id: 'schwerkraftlabor', levels: M.LEVELS, bench, about,
+      samples: Object.values(M.RIDDLE_STATUS),
+      refresh: () => refresh(),
+      load: (def) => { fitBar(); M.resetBench(bm, def.setup); select(null); refresh(); return def; },
+      free: () => { fitBar(); M.resetBench(bm); select(null); refresh(); },
+      /* einmal gelöst, bleibt gelöst, bis das Rätsel neu gestartet wird */
+      check: (a) => (a.won ? { done: true } : a.def.check(bm)),
+    });
+    const clear = h('button', { class: 'ghost', onclick: () => { if (rd.active) { rd.start(rd.active.index); return; } items.length = 0; Object.assign(pend, { phi: 0, w: 0, trail: [], period: 0, lastCross: null }); select(null); refresh(); } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
-      h('div', { class: 'tools' }, read, lupe, voice && voice(), clear));
+      rd.el,
+      about,
+      h('div', { class: 'tools' }, read, lupe, voice && voice(), rd.modeBtn, clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
@@ -248,8 +263,36 @@
       const info = INFO[key];
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== info) text.innerHTML = info;
-      clear.hidden = !!selected || (!items.length && !pend.phi);
+      clear.hidden = !!selected || (!rd.active && !items.length && !pend.phi);
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles Löschen';
+      rd.refresh();
+      updateInventory();
       explain();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Dinge, mit Rest-Anzahl */
+    function updateInventory() {
+      for (const { ids, el } of sections) {
+        let any = false;
+        for (const id of ids) {
+          const b = itemEls[id], limit = rd.limit(id);
+          const left = limit === null ? 1 : limit - items.filter((o) => o.kind === id).length;
+          b.hidden = limit === 0;
+          b.disabled = left <= 0;
+          const label = M.KINDS[id].title + (limit ? ' ×' + Math.max(0, left) : '');
+          if (b.lastChild.textContent !== label) b.lastChild.textContent = label;
+          if (limit !== 0) any = true;
+        }
+        el.hidden = !any;
+      }
+    }
+    /* Die Leiste bekommt im Rätsel die Höhe ihres längsten Textes, damit die Werkbank nicht springt */
+    let fitted = null;
+    function fitBar() {
+      bar.style.minHeight = '';
+      if (!rd.active) return;
+      let max = 0;
+      rd.measure(() => { max = Math.max(max, bar.offsetHeight); });
+      bar.style.minHeight = max + 'px';
     }
     function select(o) { selected = o; refresh(); }
     function take(o) { items.splice(items.indexOf(o), 1); if (selected === o) select(null); refresh(); }
@@ -270,6 +313,7 @@
       else if (o.x > G.T[0] - hw && o.x < G.T[0] && o.y + r > G.T[1]) o.x = G.T[0] - hw;
     }
     function drop(kind, at) {
+      if (rd.full(kind, items.filter((o) => o.kind === kind).length)) return;
       const o = M.newThing(kind, 0, 0);
       const G = M.rampGeom(world.ramp), r = M.radius(o);
       if (at) [o.x, o.y] = at;
@@ -357,12 +401,7 @@
     /* ---------- Größe ---------- */
     function layout() {
       const old = world.floorY;
-      world.floorY = view[3] - 36;
-      world.width = view[2];
-      const R = world.ramp;
-      R.len = Math.min(330, view[2] * 0.42);
-      R.foot = [R.len + 30, world.floorY];
-      pend.pivot = [Math.max(R.foot[0] + 150, view[2] - 210), 40];
+      M.layout(world, pend, view[2], view[3]);
       for (const o of items) { o.y += world.floorY - old; fixPosition(o); o.still = false; }
     }
     function resize() {
@@ -486,6 +525,20 @@
       }
     }
 
+    /* Schilder im Rätsel: Schwingzeit, bestes Tempo, Fallzeiten */
+    function drawBadges(show) {
+      if (show === 'periode' && pend.period > 0) tag(ctx, `Schwingzeit: ${mfmt(pend.period)} s`, pend.pivot[0], pend.pivot[1] + pend.len + M.bobRadius(pend) + 34);
+      else if (show === 'tempo') {
+        const G = M.rampGeom(world.ramp);
+        tag(ctx, `Bestes Tempo: ${mfmt(bm.ob.rampMax / M.PX)} m/s`, (G.T[0] + G.F[0]) / 2, G.T[1] - 26);
+      } else if (show === 'fallzeit') {
+        for (const o of items) {
+          const f = bm.ob.falls[o.kind];
+          if (f && o.fa == null) tag(ctx, `Fallzeit: ${mfmt(f.dur)} s`, WW.clamp(o.x, 70, view[2] - 70), Math.max(16, o.y - M.radius(o) - 22));
+        }
+      }
+    }
+
     let time = 0, last = performance.now(), acc = 0;
     function frame(now) {
       if (!canvas.isConnected) return;
@@ -497,6 +550,12 @@
       for (acc += dt; acc > 1 / 240; acc -= 1 / 240) {
         M.step(world, items, 1 / 240, held);
         M.stepPendulum(world, pend, 1 / 240, held === pend);
+        if (rd.active) M.watch(bm, 1 / 240, held);
+      }
+      if (rd.active) {
+        const key = Math.round(view[2]);
+        if (fitted !== key) { fitted = key; fitBar(); }
+        rd.judge();
       }
       /* Spur: alle 0.08 s ein Punkt, solange sich etwas bewegt */
       const G = M.rampGeom(world.ramp);
@@ -521,6 +580,7 @@
       drawPendulum();
       drawTrails();
       for (const o of items) drawThing(ctx, o, time);
+      if (rd.active) drawBadges(rd.active.def.show);
       if (selected && selected !== sky && selected !== world.ramp && selected !== pend) {
         const o = selected, r = M.radius(o), hw = M.halfWidth(o), q = Math.max(r, hw);
         ctx.save();
