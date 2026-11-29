@@ -123,7 +123,9 @@
     const F = r.F;
     if (!c.seed) return 'leer';
     if (!r.germinated) {
-      if (F.W < 0.15) return c.water * (SOILS[c.soil] || SOILS.erde).water > 1.8 ? 'samenNass' : 'samenTrocken';
+      const wet = c.water * (SOILS[c.soil] || SOILS.erde).water;
+      if (wet > 1.8 && F.W < 0.2) return 'samenNass';
+      if (F.W < 0.15) return 'samenTrocken';
       if (F.T < 0.3) return c.temp > 25 ? 'samenHeiss' : 'samenKalt';
       return 'samenWartet';
     }
@@ -138,5 +140,22 @@
     return 'ok';
   }
 
-  WW.plant = { DAYS, SEEDS, SOILS, simulate, factors, reason, waterCurve, heatCurve, lightCurve, curve };
+  /* Werte der Stufen der Teile (Licht 0–1, Wasser als Gießmenge, Wärme in °C) */
+  const VALUES = {
+    sonne: { schattig: 0.5, hell: 1 }, lampe: { schwach: 0.3, hell: 0.75 },
+    kanne: { wenig: 0.5, genug: 1, viel: 2.5 }, heizung: { warm: 28, heiss: 40 }, eis: { kuehl: 10, kalt: 3 },
+  };
+  /* Bedingungen aus dem Zustand der Werkbank { seed, soil, parts: { teil: stufe } } */
+  function cond(state) {
+    const p = state.parts, lv = (k) => (p[k] ? VALUES[k][p[k]] : 0);
+    const warm = ['heizung', 'eis'].find((k) => p[k]);
+    return {
+      seed: state.seed, soil: state.soil,
+      light: p.kiste ? 0 : Math.min(1, lv('sonne') + lv('lampe')),
+      water: lv('kanne'),
+      temp: warm ? lv(warm) : 20,
+    };
+  }
+
+  WW.plant = { DAYS, VALUES, cond, SEEDS, SOILS, simulate, factors, reason, waterCurve, heatCurve, lightCurve, curve };
 })(window.WW);
