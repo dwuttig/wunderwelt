@@ -51,6 +51,13 @@
   };
   const TANK_MORE = ' Taucht etwas ein, schiebt es die Flüssigkeit zur Seite: Es <b>verdrängt</b> sie. Darum steigt der <b>Pegel</b>. Die Flüssigkeit drückt zurück nach oben. Das ist der <b>Auftrieb</b>.';
 
+  const LONG = 'Der <b>Pegel</b> ist gestiegen: Die Dinge im Becken <b>verdrängen</b> die Flüssigkeit. Die gestrichelte Linie zeigt, wo er am Anfang war.';
+  /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen-texte.js) */
+  if (WW.speech) {
+    WW.speech.known(Object.values(INFO), Object.values(TANK).map((t) => t + TANK_MORE), Object.values(WW.buoyancy.KINDS).map((k) => k.title), ['Schwimmlabor', 'Becken'],
+      WW.lab.riddleTexts(WW.buoyancy.LEVELS, { maxTotal: 4 }));
+  }
+
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
   const WALL = 10;  /* Dicke der Glaswand */
@@ -169,11 +176,38 @@
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { items.length = 0; select(null); refresh(); } }, '↺ Alles Löschen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : [title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js, Stufen in js/engine/buoyancy-puzzles.js) */
+    const rd = WW.lab.riddles({
+      h, id: 'schwimmlabor', levels: B.LEVELS, bench, about,
+      samples: B.LEVELS.flatMap((l) => [...(l.texts || []), l.win].filter(Boolean)),
+      refresh: () => refresh(),
+      load: (def) => {
+        fitBar();
+        const built = def.make();
+        items.length = 0;
+        tank.fluid = built.fluid;
+        for (const side of ['l', 'r']) {
+          const mine = built.items.filter((i) => i.side === side);
+          const a = side === 'l' ? 6 : tank.right + WALL + 4, b = side === 'l' ? tank.left - WALL - 4 : view[2] - 6;
+          mine.forEach((i, n) => {
+            const k = B.KINDS[i.kind];
+            items.push({ kind: i.kind, x: a + (n + 0.5) * (b - a) / mine.length, y: floor - k.h / 2, vy: 0, fill: 'leer', fixed: true });
+          });
+        }
+        items.forEach(place);
+        select(null);
+        return built;
+      },
+      free: () => startFree(),
+      check: (a) => a.def.check({ items, tank, held: drag && drag.moved ? drag.obj : null }),
+    });
+    const clear = h('button', { class: 'ghost', onclick: () => { if (rd.active) rd.start(rd.active.index); else { items.length = 0; select(null); refresh(); } } }, '↺ Alles Löschen');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
-      h('div', { class: 'tools' }, read, voice && voice(), clear));
+      rd.el,
+      about,
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
@@ -194,7 +228,7 @@
         const boat = o.kind === 'knetkugel';
         list.push({ id: 'formen', icon: boat ? '⛵' : '⚪', label: boat ? 'Zum Boot formen' : 'Zur Kugel formen', short: boat ? 'Boot' : 'Kugel', run: () => reshape(o, boat ? 'knetboot' : 'knetkugel') });
       }
-      list.push({ id: 'weg', icon: '🗑', label: 'Löschen', short: 'Weg', run: () => take(o) });
+      if (!o.fixed) list.push({ id: 'weg', icon: '🗑', label: 'Löschen', short: 'Weg', run: () => take(o) });
       return list;
     }
 
@@ -219,7 +253,7 @@
         if (!selected.tank) s = `${the} ${name} liegt auf dem Tisch. Zieh ${him} ins Becken!`;
         else s = `${the} ${name} <b>${B.verdict(selected, tank.fluid)}</b> im ${fluid}. ` + compare(selected);
       } else if (!items.some((o) => o.tank)) s = 'Das Becken ist leer. Zieh etwas hinein!';
-      else if (tank.bottom - tank.fill - surface > 1) s = 'Der <b>Pegel</b> ist gestiegen: Die Dinge im Becken <b>verdrängen</b> die Flüssigkeit. Die gestrichelte Linie zeigt, wo er am Anfang war.';
+      else if (tank.bottom - tank.fill - surface > 1) s = LONG;
       else s = 'Tippe einen Gegenstand an: Dann erfährst du, warum er schwimmt oder sinkt.';
       if (status.innerHTML !== s) status.innerHTML = s;
     }
@@ -229,11 +263,43 @@
       const info = kind === 'becken' ? TANK[tank.fluid] + TANK_MORE : INFO[kind];
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== info) text.innerHTML = info;
-      clear.hidden = !!selected || !items.length;
+      clear.hidden = !!selected || (!rd.active && !items.length);
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles Löschen';
       explain();
+      rd.refresh();
+      updateInventory();
+    }
+    /* Im Rätsel liegt alles schon auf dem Tisch: das Inventar bleibt leer */
+    function updateInventory() {
+      const riddle = !!rd.active;
+      for (const sec of inventory.querySelectorAll('section')) sec.hidden = riddle;
+      inventory.querySelector('.note').hidden = riddle;
+    }
+    /* Die Leiste behält die Höhe ihres längsten Textes, damit die Dinge auf dem Tisch nicht rutschen */
+    function fitBar() {
+      bar.style.minHeight = '';
+      const keep = [title.textContent, text.innerHTML, status.innerHTML];
+      let max = 0;
+      const tall = () => { max = Math.max(max, bar.offsetHeight); };
+      if (!rd.active) {
+        for (const k of Object.keys(INFO)) { title.textContent = 'Schwimmlabor'; text.innerHTML = INFO[k]; status.innerHTML = LONG; tall(); }
+        for (const t of Object.values(TANK)) { title.textContent = 'Becken'; text.innerHTML = t + TANK_MORE; status.innerHTML = LONG; tall(); }
+      }
+      rd.measure(tall);
+      [title.textContent, text.innerHTML, status.innerHTML] = keep;
+      bar.style.minHeight = max + 'px';
+    }
+    /* Freie Werkbank: Holzklotz und Stein warten über dem Becken */
+    function startFree() {
+      tank.fluid = 'wasser';
+      items.length = 0;
+      items.push({ kind: 'holz', x: tank.left + tank.width * 0.3, y: tank.top - 50, vy: 0 }, { kind: 'stein', x: tank.left + tank.width * 0.72, y: tank.top - 50, vy: 0 });
+      items.forEach(place);
+      select(null);
+      fitBar();
     }
     function select(o) { selected = o; refresh(); }
-    function take(o) { items.splice(items.indexOf(o), 1); if (selected === o) select(null); refresh(); }
+    function take(o) { if (o.fixed) return; items.splice(items.indexOf(o), 1); if (selected === o) select(null); refresh(); }
     function reshape(o, kind) { o.kind = kind; o.vy = 0; place(o); refresh(); }
 
     /* Im Becken oder auf dem Tisch daneben, nie in der Glaswand */
@@ -315,7 +381,11 @@
       tank.left = Math.round(view[2] / 2 - tank.width / 2);
       tank.right = tank.left + tank.width;
       for (const o of items) {
-        if (o.tank) { o.x += tank.left - old.left; o.y += tank.bottom - old.bottom; } else o.y += floor - old.floor;
+        if (o.tank) { o.x += tank.left - old.left; o.y += tank.bottom - old.bottom; } else {
+          /* Dinge rechts vom Becken wandern mit ihm, links bleiben sie am Rand */
+          if (o.x > old.left + tank.width / 2) o.x += tank.left - old.left;
+          o.y += floor - old.floor;
+        }
         place(o);
       }
     }
@@ -331,9 +401,7 @@
         layout();
         if (!started) {
           started = true;
-          items.push({ kind: 'holz', x: tank.left + tank.width * 0.3, y: tank.top - 50, vy: 0 }, { kind: 'stein', x: tank.left + tank.width * 0.72, y: tank.top - 50, vy: 0 });
-          items.forEach(place);
-          refresh();
+          startFree();
         }
       }
       ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
@@ -401,6 +469,7 @@
       const before = surface;
       surface = B.level(tank, items);
       if (Math.abs(before - surface) > 0.5) explain();
+      if (rd.active) rd.judge();
 
       ctx.clearRect(0, 0, view[2], view[3]);
       /* Tisch */

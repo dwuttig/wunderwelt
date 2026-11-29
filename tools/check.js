@@ -283,7 +283,7 @@ if (WW.circuit) {
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
@@ -549,6 +549,44 @@ if (WW.buoyancy) {
   r = settle('apfel', 'oel');
   const w = settle('apfel', 'wasser');
   expect('Apfel taucht in Öl tiefer ein als in Wasser', r.under > w.under + 0.05 && r.under < 1);
+}
+
+/* Schwimmlabor-Rätsel: Musterlösung löst, der Anfangsaufbau nicht, Fehlversuche nicht */
+if (WW.buoyancy && WW.buoyancy.LEVELS) {
+  const B = WW.buoyancy, expect = (name, ok) => { if (!ok) problems.push('Schwimmlabor-Rätsel: ' + name); };
+  const setup = (def) => {
+    const m = def.make();
+    const tank = { left: 0, right: 360, top: 0, bottom: 320, width: 360, fill: 176, fluid: m.fluid };
+    const items = m.items.map((i, n) => ({ kind: i.kind, x: i.side === 'l' ? -60 - n * 60 : 420 + n * 60, y: 380, vy: 0, tank: false, fill: 'leer', fixed: true }));
+    return { tank, items };
+  };
+  const run = (st) => { for (let i = 0; i < 120 * 8; i++) B.step(st.tank, 400, st.items, 1 / 120, null); return st; };
+  const judge = (def, st) => def.check({ items: st.items, tank: st.tank, held: null });
+  for (const def of B.LEVELS) {
+    expect(def.id + ': Anfang löst es nicht', !judge(def, run(setup(def))).done);
+    const st = setup(def);
+    def.solve(st.items, st.tank);
+    expect(def.id + ': Musterlösung löst es', judge(def, run(st)).done);
+  }
+  /* Falsche Wege */
+  {
+    const [sort, ei, knete, salz, boot] = B.LEVELS;
+    let st = setup(sort);
+    st.items.forEach((o, i) => { o.tank = true; o.x = 60 + i * 80; o.y = 40; });
+    expect('Alles ins Becken löst „Schwimmt oder sinkt?“ nicht', !judge(sort, run(st)).done);
+    st = setup(ei); st.items[0].tank = true; st.items[0].x = 180; st.items[0].y = 40; run(st);
+    expect('Ei im Wasser löst es nicht (mit Hinweis)', !judge(ei, st).done && !!judge(ei, st).note);
+    st = setup(knete); st.items[0].tank = true; st.items[0].x = 180; st.items[0].y = 40; run(st);
+    expect('Knetkugel löst es nicht (mit Hinweis)', !judge(knete, st).done && !!judge(knete, st).note);
+    st = setup(salz); salz.solve(st.items, st.tank); st.tank.fluid = 'wasser'; run(st);
+    expect('Sortieren in Wasser löst „Im Salzwasser“ nicht', !judge(salz, st).done);
+    st = setup(boot); boot.solve(st.items, st.tank); st.items[0].fill = 'leer'; run(st);
+    expect('U-Boot mit Luft löst „schwebt“ nicht (mit Hinweis)', !judge(boot, st).done && !!judge(boot, st).note);
+    st = setup(boot); boot.solve(st.items, st.tank); st.items[0].fill = 'voll'; run(st);
+    expect('U-Boot voll Wasser löst „schwebt“ nicht', !judge(boot, st).done);
+    st = setup(boot); boot.solve(st.items, st.tank); st.items[0].y = 100; st.items[0].vy = 0; st.items[0].y = 300; run(st);
+    expect('U-Boot am Boden löst „schwebt“ nicht', !judge(boot, st).done);
+  }
 }
 
 /* Schwerkraftlabor-Rätsel: Musterlösung löst, leere Werkbank und Fehlversuche nicht */
