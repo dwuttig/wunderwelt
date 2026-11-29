@@ -122,10 +122,11 @@
 
     const groups = {};
     for (const [id, s] of Object.entries(M.SUBS)) (groups[s.group] = groups[s.group] || []).push(id);
+    const itemEls = {}, itemSections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'In ein Glas ziehen oder antippen'),
-      ...Object.entries(groups).map(([name, ids]) => h('section', {},
+      ...Object.entries(groups).map(([name, ids]) => { const sec = h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: M.SUBS[id].title }, icon(id), h('span', {}, M.SUBS[id].title));
@@ -134,32 +135,59 @@
             drop: (at) => pour(id, at && toWorld({ clientX: at[0], clientY: at[1] })),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) pour(id, null); });
+          itemEls[id] = b;
           return b;
-        })))));
+        }))); itemSections.push({ ids, el: sec }); return sec; }));
 
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
-    const clear = h('button', { class: 'ghost', onclick: () => { for (const g of glasses) empty(g); notice = null; refresh(); } }, '↺ Alles leeren');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js, Stufen in js/engine/mixing-puzzles.js) */
+    const rd = WW.lab.riddles({
+      h, id: 'mischlabor', levels: M.LEVELS, bench, about,
+      samples: [...Object.values(M.MSG), ...Object.values(TIP), ...M.LEVELS.flatMap((l) => l.texts || [])],
+      refresh: () => refresh(),
+      load: (def) => { fitBar(); startGlasses(def.start); selected = null; notice = null; refresh(); return { start: def.start || {} }; },
+      free: () => { startGlasses(null); selected = null; notice = null; refresh(); },
+      check: (a) => { const r = a.def.check(glasses); return { done: r.done, status: notice || r.note || statusText() }; },
+    });
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : [title.textContent, text.textContent, status.textContent], read) }, '🔊 Vorlesen');
+    const clear = h('button', { class: 'ghost', onclick: () => { startGlasses(rd.active ? rd.active.def.start : null); notice = null; refresh(); } }, '↺ Alles leeren');
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
-      h('div', { class: 'tools' }, read, voice && voice(), clear));
+      rd.el,
+      about,
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
     function actions(g) {
       return [
         { id: 'ruehren', icon: '🥄', label: 'Umrühren', short: 'Rühren', run: () => stir(g) },
-        { id: 'leeren', icon: '🗑', label: 'Glas leeren', short: 'Leeren', run: () => { empty(g); refresh(); } },
+        { id: 'leeren', icon: '🗑', label: 'Glas leeren', short: 'Leeren', run: () => { empty(g); refresh(); changed(); } },
       ];
     }
-    function empty(g) { g.cont = {}; g.last = null; g.fizz = 0; g.stir = 0; g.bub.length = 0; }
+    /* Glas leeren; im Rätsel bleibt, was die Stufe vorgibt */
+    function empty(g) {
+      const start = rd.active && rd.active.def.start && rd.active.def.start[g.n - 1];
+      g.cont = { ...(start || {}) }; g.last = null; g.fizz = 0; g.stir = 0; g.bub.length = 0;
+    }
+    function startGlasses(start) {
+      for (const g of glasses) { g.cont = { ...((start && start[g.n - 1]) || {}) }; g.last = null; g.fizz = 0; g.stir = 0; g.spoon = 0; g.bub.length = 0; }
+    }
+    /* Wie viele Portionen eines Stoffs hat das Kind schon eingefüllt? */
+    function used(id) {
+      const start = (rd.active && rd.active.def.start) || {};
+      return glasses.reduce((n, g) => n + Math.max(0, (g.cont[id] || 0) - ((start[g.n - 1] || {})[id] || 0)), 0);
+    }
+    const left = (id) => { const l = rd.limit(id); return l === null ? Infinity : l - used(id); };
+    const changed = () => { if (rd.active) rd.judge(); };
     function stir(g) { g.spoon = 1.4; if (M.analyse(g).oil && M.analyse(g).V) g.stir = 5; }
 
     /* Eine Portion in ein Glas geben (at: Stelle auf der Werkbank oder null) */
     function pour(id, at) {
       let g = null;
+      if (left(id) <= 0) return;
       if (at) {
         g = glasses.reduce((best, c) => (!best || Math.abs(c.x - at[0]) < Math.abs(best.x - at[0]) ? c : best), null);
         if (Math.abs(g.x - at[0]) > spacing() / 2 || at[1] < 70) { notice = TIP.zuweit; refresh(); return; }
@@ -172,6 +200,7 @@
       if (gain > 0.01) g.fizz = Math.min(7, g.fizz + 3.2 * gain);
       selected = g;
       refresh();
+      changed();
     }
 
     function keys(g) {
@@ -179,13 +208,14 @@
       if (g.stir > 0 && !k.includes('ruehren')) k.splice(1, 0, 'ruehren');
       return k;
     }
+    function statusText() {
+      if (notice) return notice;
+      const g = selected || glasses.find((c) => Object.keys(c.cont).length);
+      if (!g) return M.MSG.leer;
+      return selected ? keys(g).map((k) => M.MSG[k]).join(' ') : TIP.tippen;
+    }
     function explain() {
-      let s = notice;
-      if (!s) {
-        const g = selected || glasses.find((c) => Object.keys(c.cont).length);
-        s = g ? keys(g).map((k) => M.MSG[k]).join(' ') : M.MSG.leer;
-        if (!selected && g) s = TIP.tippen;
-      }
+      const s = statusText();
       if (status.innerHTML !== s) status.innerHTML = s;
     }
     function refresh() {
@@ -194,8 +224,41 @@
       const info = id ? INFO[id] : INFO.leer;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== info) text.innerHTML = info;
-      clear.hidden = !glasses.some((g) => Object.keys(g.cont).length);
+      const start = (rd.active && rd.active.def.start) || {};
+      clear.hidden = !glasses.some((g) => Object.entries(g.cont).some(([id, n]) => n !== ((start[g.n - 1] || {})[id] || 0)));
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles leeren';
       explain();
+      rd.refresh();
+      updateInventory();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Stoffe, mit Rest-Anzahl */
+    function updateInventory() {
+      for (const { ids, el } of itemSections) {
+        let some = false;
+        for (const id of ids) {
+          const b = itemEls[id], limit = rd.limit(id), n = left(id);
+          b.hidden = limit === 0;
+          b.disabled = n <= 0;
+          const label = M.SUBS[id].title + (limit ? ' ×' + Math.max(0, n) : '');
+          if (b.lastChild.textContent !== label) b.lastChild.textContent = label;
+          if (limit !== 0) some = true;
+        }
+        el.hidden = !some;
+      }
+    }
+    /* Die Leiste bekommt die Höhe ihres längsten Textes, damit die Werkbank nicht springt */
+    function fitBar() {
+      bar.style.minHeight = '';
+      const keep = [title.textContent, text.innerHTML, status.innerHTML];
+      let max = 0;
+      const tall = () => { max = Math.max(max, bar.offsetHeight); };
+      if (!rd.active) {
+        const longest = Object.values(M.MSG).sort((a, b) => b.length - a.length).slice(0, 3);
+        for (const t of Object.values(INFO)) for (const m of longest) { title.textContent = 'Glas 1'; text.innerHTML = t; status.innerHTML = m; tall(); }
+      }
+      rd.measure(tall);
+      [title.textContent, text.innerHTML, status.innerHTML] = keep;
+      bar.style.minHeight = max + 'px';
     }
 
     const spacing = () => Math.min(230, view[2] / 3.1);
@@ -420,20 +483,23 @@
       /* Sätze nur neu schreiben, wenn sich etwas ändert */
       const k = selected ? keys(selected).join() : '';
       if (k !== lastKeys) { lastKeys = k; explain(); }
+      if (rd.active) rd.judge();
       if (selected) ring.show(actions(selected), selected.x * scale, (floor - GH) * scale, 40);
       else ring.hide();
     }
     refresh();
+    fitBar();
     requestAnimationFrame(frame);
 
     return (key) => {
-      if (selected && (key === 'Delete' || key === 'Backspace')) { empty(selected); refresh(); }
+      if (selected && (key === 'Delete' || key === 'Backspace')) { empty(selected); refresh(); changed(); }
     };
   }
 
   if (WW.speech) {
     WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(M.MSG), Object.values(TIP), Object.values(SCALE_WORDS),
-      Object.values(M.SUBS).map((s) => s.title), 'Mischlabor', 'Farben des Rotkohlsafts');
+      Object.values(M.SUBS).map((s) => s.title), 'Mischlabor', 'Farben des Rotkohlsafts',
+      WW.lab.riddleTexts(M.LEVELS));
   }
 
   WW.addLesson({
