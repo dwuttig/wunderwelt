@@ -153,8 +153,76 @@
   }
   const bobPos = (p) => [p.pivot[0] + Math.sin(p.phi) * p.len, p.pivot[1] + Math.cos(p.phi) * p.len];
 
+  /* ---------- Größe der Werkbank (W × H Bildpunkte) ---------- */
+  function layout(world, pend, W, H) {
+    const R = world.ramp;
+    world.floorY = H - 36;
+    world.width = W;
+    R.len = Math.min(330, W * 0.42);
+    R.foot = [R.len + 30, world.floorY];
+    pend.pivot = [Math.max(R.foot[0] + 150, W - 210), 40];
+  }
+  /* Eine ganze Werkbank ohne Browser (für die Rätsel und tools/check.js) */
+  function newBench(W, H) {
+    const world = { planet: 'erde', floorY: 0, width: 0, ramp: { foot: [0, 0], len: 0, angle: 25, surface: 'holz' } };
+    const pend = newPendulum([0, 40]);
+    layout(world, pend, W, H);
+    return { world, items: [], pend, ob: newWatch() };
+  }
+  /* Zurück zum Anfang: leere Werkbank; setup = { planet, angle, surface, length } je Rätsel */
+  function resetBench(b, setup = {}) {
+    b.world.planet = setup.planet || 'erde';
+    b.world.ramp.angle = setup.angle || 25;
+    b.world.ramp.surface = setup.surface || 'holz';
+    b.items.length = 0;
+    Object.assign(b.pend, { phi: 0, w: 0, trail: [], period: 0, lastCross: null, len: setup.length || LENGTHS.lang, mass: 'mittel' });
+    b.ob = newWatch();
+    return b;
+  }
+  /* Ding auf die Rampe legen, s Bildpunkte vom oberen Ende */
+  function placeOnRamp(world, o, s) {
+    const G = rampGeom(world.ramp), r = radius(o);
+    o.x = G.T[0] + G.d[0] * s + G.n[0] * (r + 1);
+    o.y = G.T[1] + G.d[1] * s + G.n[1] * (r + 1);
+    return o;
+  }
+
+  /* ---------- Beobachten (für die Rätsel) ----------
+     watch zählt mit, was auf der Werkbank passiert: Zeit, höchstes Tempo auf der Rampe,
+     wie lange ein Ding still auf der Rampe liegt, Fallzeiten von Kugel und Feder. */
+  function newWatch() { return { t: 0, rampMax: 0, rest: 0, falls: {} }; }
+  function watch(b, dt, held) {
+    const ob = b.ob;
+    ob.t += dt;
+    let rest = 0;
+    for (const o of b.items) {
+      if (o === held) { o.fa = null; o.restT = 0; continue; }
+      const v = Math.hypot(o.vx, o.vy);
+      if (o.contact === 'rampe') ob.rampMax = Math.max(ob.rampMax, v);
+      o.restT = o.contact === 'rampe' && o.still ? (o.restT || 0) + dt : 0;
+      rest = Math.max(rest, o.restT);
+      if (!o.contact) {
+        if (o.fa == null) { o.fa = ob.t; o.fy = o.y; }
+      } else if (o.fa != null) {
+        const drop = o.y - o.fy;
+        if (drop >= 100) ob.falls[o.kind] = { dur: ob.t - o.fa, drop, planet: b.world.planet };
+        o.fa = null;
+      }
+    }
+    ob.rest = rest;
+  }
+  /* Eine Zeit lang vorspulen (Rechnung wie im Labor) */
+  function runBench(b, secs) {
+    for (let i = 0; i < Math.round(secs * 240); i++) {
+      step(b.world, b.items, 1 / 240, null);
+      stepPendulum(b.world, b.pend, 1 / 240, false);
+      watch(b, 1 / 240, null);
+    }
+  }
+
   WW.motion = {
     PX, PLANETS, SURFACES, MASSES, KINDS, LENGTHS, FLOOR_MU,
     gpx, mass, radius, halfWidth, newThing, rampGeom, step, newPendulum, stepPendulum, bobPos, bobRadius, pendulumPeriod,
+    layout, newBench, resetBench, placeOnRamp, newWatch, watch, runBench,
   };
 })(window.WW);

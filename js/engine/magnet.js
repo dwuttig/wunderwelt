@@ -1,5 +1,5 @@
 /* Wunderwelt – Rechnung für das Magnetlabor.
-   Jedes Teil { kind, x, y, angle, vx, vy, on, flip, turns, needle } liegt auf der Werkbank.
+   Jedes Teil { kind, x, y, angle, vx, vy, on, flip, turns, needle, locked } liegt auf der Werkbank.
    Ein Magnet hat Pole: Nordpol (q > 0) und Südpol (q < 0). Das Feld eines Pols
    zeigt vom Nordpol weg und zum Südpol hin und wird mit dem Abstand schnell schwächer.
    Eisen wird dorthin gezogen, wo das Feld stärker ist. Gleiche Pole stoßen sich ab,
@@ -85,10 +85,10 @@
   }
 
   /* Ecken und Achsen eines Rechtecks in der Welt */
-  function box(o, [x, y, w, h]) {
+  function box(o, [x, y, w, h], pad = 0) {
     const a = o.angle || 0, ux = [cos(a), sin(a)], uy = [-sin(a), cos(a)];
     const c = toWorld(o, x, y);
-    return { c, ux, uy, w, h };
+    return { c, ux, uy, w: w + pad, h: h + pad };
   }
   /* Trennende Achsen: kleinste Verschiebung, die b aus a herausschiebt (oder null) */
   function overlap(A, B) {
@@ -103,10 +103,10 @@
     }
     return best;
   }
-  function touch(a, b) {
+  function touch(a, b, pad = 0) {
     let best = null;
     for (const ra of KINDS[a.kind].rects) for (const rb of KINDS[b.kind].rects) {
-      const s = overlap(box(a, ra), box(b, rb));
+      const s = overlap(box(a, ra, pad), box(b, rb));
       if (s && (!best || s.o > best.o)) best = s;
     }
     return best;
@@ -162,7 +162,7 @@
         o.spin = ((o.spin || 0) + Math.sin(want - n) * 60 * pull * dt) * Math.exp(-3.2 * dt);
         o.needle = n + o.spin * dt;
       }
-      if (o === held) { o.vx = o.vy = 0; continue; }
+      if (o === held || o.locked) { o.vx = o.vy = 0; continue; }
       const f = forces.get(o), ax = (f[0] / k.mass) * PUSH, ay = (f[1] / k.mass) * PUSH;
       const moving = Math.hypot(o.vx, o.vy) > 4;
       if (moving || Math.hypot(ax, ay) > STICK) { o.vx += ax * dt; o.vy += ay * dt; }
@@ -184,7 +184,7 @@
         const a = objs[i], b = objs[j], s = touch(a, b);
         if (!s) continue;
         if (!pass) contacts.push([a, b]);
-        const ia = a === held ? 0 : 1 / KINDS[a.kind].mass, ib = b === held ? 0 : 1 / KINDS[b.kind].mass;
+        const ia = a === held || a.locked ? 0 : 1 / KINDS[a.kind].mass, ib = b === held || b.locked ? 0 : 1 / KINDS[b.kind].mass;
         if (!ia && !ib) continue;
         const ka = ia / (ia + ib), kb = ib / (ia + ib), d = s.o + 0.01;
         a.x -= s.n[0] * d * ka; a.y -= s.n[1] * d * ka;
@@ -198,6 +198,7 @@
       }
     }
     if (area) for (const o of objs) {
+      if (o.locked) continue;
       const x = WW.clamp(o.x, area[0], area[2]), y = WW.clamp(o.y, area[1], area[3]);
       if (x !== o.x) o.vx = 0;
       if (y !== o.y) o.vy = 0;
