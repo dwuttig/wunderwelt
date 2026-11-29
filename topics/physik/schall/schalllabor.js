@@ -47,7 +47,10 @@
     mute: 'Der Ton ist aus. Du siehst die Wellen trotzdem.',
     nosupport: 'Dein Gerät kann keinen Ton abspielen. Die Wellen siehst du trotzdem.',
   };
-  if (WW.speech) WW.speech.known(Object.values(INFO), Object.values(AIRS), Object.values(NOTE), Object.values(S.KINDS).map((k) => k.title));
+  /* Rätsel: Stufen in js/engine/sound-puzzles.js */
+  const RIDDLES = { win: '⭐ Geschafft! Jede Welle hat ihren Ton.' };
+  if (WW.speech) WW.speech.known(Object.values(INFO), Object.values(AIRS), Object.values(NOTE), Object.values(S.KINDS).map((k) => k.title),
+    WW.lab.riddleTexts(S.LEVELS, RIDDLES));
 
   /* ---------- Zeichnen der Schallquellen (Mitte bei 0, 0) ---------- */
   /* vib: Ausschlag in Bildpunkten, ph: Schwingungsphase */
@@ -151,27 +154,48 @@
 
     const groups = {};
     for (const [id, k] of Object.entries(S.KINDS)) (groups[k.group] = groups[k.group] || []).push(id);
+    const itemEls = {}, sections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'In die Kammer ziehen oder antippen'),
-      ...Object.entries(groups).map(([name, ids]) => h('section', {},
+      ...Object.entries(groups).map(([name, ids]) => { const el = h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: S.KINDS[id].title }, icon(id), h('span', {}, S.KINDS[id].title));
+          itemEls[id] = b;
           b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
             root, button: b, target: bench, picture: icon(id, Math.round(120 * scale)),
             drop: () => put(id),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) put(id); });
           return b;
-        })))));
+        }))); sections.push({ ids, el }); return el; }));
 
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js); rd.active = { index, def, built, won } oder null (frei) */
+    const rd = WW.lab.riddles({
+      h, id: 'schalllabor', levels: S.LEVELS, bench, about, win: RIDDLES.win,
+      samples: S.LEVELS.flatMap((l) => [l.win, ...l.texts]),
+      refresh: () => refresh(),
+      load: () => {
+        fitBar();
+        removeSource(); air = 'voll'; note = '';
+        select(null);
+        return {};
+      },
+      free: () => startFree(),
+      /* Ist das Rätsel einmal gelöst, bleibt es gelöst (der Lautsprecher macht nach 20 s von selbst Pause) */
+      check: (a) => {
+        const r = a.def.check({ src: src && { kind: src.kind, freq: freqOf(src), amp: src.amp, on: src.on, struck: src.struck }, air });
+        return { done: a.won || r.done, status: r.status || '' };
+      },
+    });
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
     const toggle = h('button', { class: 'ghost', onclick: () => { soundOn = !soundOn; audio.mute(!soundOn); note = soundOn ? '' : NOTE.mute; refresh(); } });
-    const clear = h('button', { class: 'ghost', onclick: () => { removeSource(); select(null); refresh(); } }, '↺ Alles löschen');
+    const clear = h('button', { class: 'ghost', onclick: () => { if (rd.active) { rd.start(rd.active.index); return; } removeSource(); select(null); refresh(); } }, '↺ Alles löschen');
 
     /* Schieber */
     const fIn = h('input', { type: 'range', min: S.FMIN, max: S.FMAX, step: 1, value: 440, 'aria-label': 'Tonhöhe' });
@@ -183,9 +207,10 @@
     fIn.addEventListener('input', () => { if (!src) return; src.freq = +fIn.value; changed(); });
     aIn.addEventListener('input', () => { if (!src) return; src.amp = +aIn.value / 100; changed(); });
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
+      rd.el,
+      about,
       sliders,
-      h('div', { class: 'tools' }, read, voice && voice(), toggle, clear));
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, toggle, clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
@@ -196,7 +221,7 @@
 
     function put(kind) {
       removeSource();
-      src = { kind, freq: kind === 'saite' ? 440 : 440, amp: 0.6, fork: 'mittel', t0: -99, on: false, onAt: 0, offAt: -99 };
+      src = { kind, freq: 440, amp: 0.6, fork: 'mittel', t0: -99, on: false, onAt: 0, offAt: -99, struck: false };
       aIn.value = Math.round(src.amp * 100);
       sync();
       select('quelle');
@@ -225,7 +250,7 @@
         if (src.on) { src.onAt = time; audio.play('lautsprecher', freqOf(src), src.amp, airGain()); }
         else { src.offAt = time; audio.stop(); }
       } else {
-        src.t0 = time;
+        src.t0 = time; src.struck = true;
         audio.play(src.kind, freqOf(src), src.amp, airGain());
       }
       refresh();
@@ -255,7 +280,7 @@
       if (src.kind === 'gabel') {
         list.push({ id: 'schlag', icon: '🔔', label: 'Stimmgabel anschlagen', short: 'Schlagen', run: strike });
         for (const [id, short, label] of [['tief', 'Tief', 'Tiefe Stimmgabel'], ['mittel', 'Mittel', 'Stimmgabel für den Ton A'], ['hoch', 'Hoch', 'Hohe Stimmgabel']]) {
-          list.push({ id: 'gabel-' + id, icon: '♪', label, short, on: src.fork === id, run: () => { src.fork = id; src.t0 = -99; audio.stop(); refresh(); } });
+          list.push({ id: 'gabel-' + id, icon: '♪', label, short, on: src.fork === id, run: () => { src.fork = id; src.t0 = -99; src.struck = false; audio.stop(); refresh(); } });
         }
       }
       if (src.kind === 'lautsprecher') list.push({ id: 'an', icon: src.on ? '⏹' : '▶', label: src.on ? 'Lautsprecher ausschalten' : 'Lautsprecher einschalten', short: src.on ? 'Aus' : 'An', run: strike });
@@ -287,7 +312,10 @@
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
       toggle.textContent = soundOn ? '🔇 Ton aus' : '🔈 Ton an';
-      clear.hidden = !src;
+      clear.hidden = !src && !(rd.active && air !== 'voll');
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles löschen';
+      rd.refresh();
+      updateInventory();
       if (src) {
         const f = freqOf(src);
         fOut.textContent = Math.round(f) + ' Hz';
@@ -295,6 +323,30 @@
         aIn.setAttribute('aria-valuetext', S.loudWord(src.amp));
       }
       explain();
+      rd.judge();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Quellen */
+    function updateInventory() {
+      for (const { ids, el } of sections) {
+        let any = false;
+        for (const id of ids) { const hide = rd.limit(id) === 0; itemEls[id].hidden = hide; if (!hide) any = true; }
+        el.hidden = !any;
+      }
+    }
+    /* Die Leiste behält im Rätsel die Höhe des längsten Textes, damit die Kammer nicht wackelt */
+    function fitBar() {
+      bar.style.minHeight = '';
+      const keep = [title.textContent, text.innerHTML, status.innerHTML];
+      let max = 0;
+      rd.measure(() => { max = Math.max(max, bar.offsetHeight); });
+      [title.textContent, text.innerHTML, status.innerHTML] = keep;
+      bar.style.minHeight = max + 'px';
+    }
+    /* Zurück zur freien Werkbank */
+    function startFree() {
+      bar.style.minHeight = '';
+      air = 'voll'; note = '';
+      put('gabel');
     }
     function select(o) { selected = o; refresh(); }
 
@@ -325,7 +377,7 @@
         slot.x = chamber.left + 76; slot.y = (chamber.top + chamber.bottom) / 2;
         ear.x = chamber.right - 48; ear.y = slot.y;
         graph.top = chamber.bottom + 42; graph.bottom = view[3] - 18;
-        if (!started) { started = true; put('gabel'); }
+        if (!started) { started = true; if (!rd.active) put('gabel'); }
       }
       ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
       return true;

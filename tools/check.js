@@ -195,6 +195,33 @@ if (WW.mixing) {
   expect('alle Sätze vorhanden', X.describe(glass({ essig: 1, natron: 1, kohl: 1, wasser: 2 }), true).every((k) => X.MSG[k]));
 }
 
+/* Mischlabor-Rätsel: Musterlösung löst, Startgläser allein nicht, falsche Wege nicht */
+if (WW.mixing && WW.mixing.LEVELS) {
+  const X = WW.mixing, expect = (name, ok) => { if (!ok) problems.push('Mischlabor-Rätsel: ' + name); };
+  const glasses = (def) => [0, 1, 2].map((i) => ({ cont: { ...((def.start || {})[i] || {}) }, stir: 0 }));
+  const bad = ['kohl', 'natron', 'salz', 'wasser', 'saft', 'essig', 'zitrone', 'oel'];
+  for (const def of X.LEVELS) {
+    const name = def.id;
+    expect(name + ': leere Gläser lösen es nicht', !def.check(glasses(def)).done);
+    const gs = glasses(def), need = {};
+    for (const [i, id] of def.solve) { need[id] = (need[id] || 0) + 1; expect(name + ': Lösung passt ins Glas', X.add(gs[i], id) !== null); }
+    expect(name + ': Musterlösung löst es', def.check(gs).done);
+    for (const id of Object.keys(need)) expect(name + ': Lösung nutzt nur erlaubte Stoffe (' + id + ')', (def.allowed[id] || 0) >= need[id]);
+    for (const id of Object.keys(def.allowed)) expect(name + ': allowed kennt ' + id, !!X.SUBS[id]);
+    expect(name + ': Startgläser sind keine Lösung', !def.start || !def.check(glasses(def)).done);
+  }
+  /* Falsche Wege */
+  const L = Object.fromEntries(X.LEVELS.map((l) => [l.id, l]));
+  const fill = (def, ...pours) => { const gs = glasses(def); for (const [i, id] of pours) X.add(gs[i], id); return def.check(gs); };
+  expect('Natron allein sprudelt nicht (mit Hinweis)', !fill(L.sprudel, [0, 'natron'], [0, 'wasser']).done && !!fill(L.sprudel, [0, 'natron']).note);
+  expect('umgerührtes Öl ist keine Schicht (mit Hinweis)', (() => { const gs = glasses(L.schichten); X.add(gs[0], 'saft'); X.add(gs[0], 'oel'); gs[0].stir = 3; const r = L.schichten.check(gs); return !r.done && !!r.note; })());
+  expect('Salz in Öl verschwindet nicht', !fill(L.salz, [0, 'oel'], [0, 'salz']).done);
+  expect('Rotkohlsaft mit Wasser ist nicht rosa', !fill(L.rosa, [0, 'kohl'], [0, 'wasser']).done);
+  expect('Rotkohlsaft ohne Natron ist nicht blau', !fill(L.blau, [0, 'kohl'], [0, 'essig']).done);
+  expect('zu viel Natron ist nicht neutral', !fill(L.neutral, [0, 'natron'], [0, 'natron'], [0, 'natron']).done);
+  expect('zu wenig Natron ist nicht neutral (mit Hinweis)', (() => { const r = fill(L.neutral, [0, 'natron']); return !r.done && !!r.note; })());
+}
+
 /* Stromlabor: Wann fließt Strom? */
 if (WW.circuit) {
   const C = WW.circuit, expect = (name, ok) => { if (!ok) problems.push('Stromlabor: ' + name); };
@@ -256,7 +283,7 @@ if (WW.circuit) {
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
@@ -350,6 +377,55 @@ if (WW.circuit && WW.circuit.LEVELS) {
   }
 }
 
+/* Magnetlabor-Rätsel: Musterlösung löst, leeres Brett nicht, Fehlversuche nicht */
+if (WW.magnet && WW.magnet.LEVELS) {
+  const M = WW.magnet, expect = (name, ok) => { if (!ok) problems.push('Magnetlabor-Rätsel: ' + name); };
+  /* Aufbau + Teile simulieren; prüft nach jeder Sekunde und bei latch schon zwischendurch */
+  const play = (def, W, H, extra, secs = 4) => {
+    const b = def.make(W, H);
+    b.parts.forEach((p) => { p.locked = true; });
+    const sol = extra ? b.solve() : { parts: [] };
+    const objs = [...b.parts, ...(extra ? sol.parts : [])];
+    let contacts = [], done = false;
+    for (let t = 0; t < secs; t += 1 / 120) {
+      contacts = M.step(objs, 1 / 120, null, [40, 40, W - 40, H - 40]);
+      if (def.latch && def.check({ objs }).done) done = true;
+    }
+    return { objs, done: done || def.check({ objs }).done, b };
+  };
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of M.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      expect(name + ': leeres Brett löst es nicht', !play(def, W, H, false).done);
+      const s = play(def, W, H, true);
+      expect(name + ': Musterlösung löst es', s.done);
+      expect(name + ': Teile liegen im Bild', s.objs.every((p) => p.x > 50 && p.x < W - 50 && p.y > 50 && p.y < H - 50));
+      const sol = def.make(W, H).solve();
+      for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
+      expect(name + ': feste Teile bleiben liegen', s.objs.filter((o) => o.locked).every((o, i) => { const q = def.make(W, H).parts[i]; return Math.abs(o.x - q.x) < 1e-6 && Math.abs(o.y - q.y) < 1e-6; }));
+    }
+  }
+  /* Falsche Wege */
+  {
+    const lv = (id) => M.LEVELS.find((l) => l.id === id), W = 700, H = 480;
+    const wrong = (id, build) => {
+      const def = lv(id), b = def.make(W, H);
+      b.parts.forEach((p) => { p.locked = true; });
+      const objs = [...b.parts, ...build(b.parts)];
+      let contacts = [], done = false;
+      for (let t = 0; t < 4; t += 1 / 120) { contacts = M.step(objs, 1 / 120, null, [40, 40, W - 40, H - 40]); if (def.latch && def.check({ objs }).done) done = true; }
+      return done || def.check({ objs }).done;
+    };
+    const mk = (kind, x, y, extra) => ({ kind, x, y, angle: 0, vx: 0, vy: 0, on: true, turns: 2, flip: false, ...extra });
+    expect('Kupfer und Gummi lösen „Was zieht der Magnet an?“ nicht', !wrong('eisen', ([m]) => [mk('kupfer', m.x + 90, m.y), mk('gummi', m.x - 90, m.y)]));
+    expect('Klammer am Magneten ohne Holz löst „Durch das Holz“ nicht', !wrong('holz', ([m]) => [mk('klammer', m.x + 80, m.y), mk('holz', m.x + 70, m.y - 120)]));
+    expect('Anziehende Pole lösen „Magnete stoßen sich ab“ nicht', !wrong('abstossen', ([m]) => [mk('stabmagnet', m.x + 190, m.y)]));
+    expect('Magnet unter dem Kompass (Nordpol nach oben) löst „Nadel nach unten“ nicht', !wrong('kompass', ([c]) => [mk('stabmagnet', c.x, c.y + 130, { angle: -Math.PI / 2 })]));
+    expect('Ausgeschalteter Elektromagnet löst „Strom macht Magnet“ nicht', !wrong('elektro', ([c]) => [mk('klammer', c.x + 95, c.y), mk('klammer', c.x - 95, c.y)]));
+    expect('Ausgeschaltet löst „Plus und Minus tauschen“ nicht', !wrong('umpolen', ([coil]) => { coil.on = false; return []; }));
+  }
+}
+
 /* Magnetlabor: Feld, Anziehen, Abstoßen, Kompass, Elektromagnet */
 if (WW.magnet) {
   const M = WW.magnet, expect = (name, ok) => { if (!ok) problems.push('Magnetlabor: ' + name); };
@@ -418,6 +494,33 @@ if (WW.plant) {
   expect('Alle Zahlen gültig', [0, 7, 30].every((d) => ['m', 'health', 'f', 'stretch', 'reserve'].every((k) => Number.isFinite(at({ temp: 28, light: 0.5 }, d)[k]))));
 }
 
+/* Pflanzenlabor-Rätsel: Musterlösung löst, Aufbau allein nicht, Fehlversuche nicht */
+if (WW.plant && WW.plant.LEVELS) {
+  const P = WW.plant, expect = (name, ok) => { if (!ok) problems.push('Pflanzenlabor-Rätsel: ' + name); };
+  const judge = (def, st) => def.goal(P.simulate(P.cond(st), def.day));
+  const fix = (def, parts, extra = {}) => { const b = def.make(); return { seed: b.seed, soil: b.soil, ...extra, parts: { ...b.parts, ...parts } }; };
+  const L = Object.fromEntries(P.LEVELS.map((d) => [d.id, d]));
+  for (const def of P.LEVELS) {
+    const b = def.make(), sol = b.solve();
+    expect(def.id + ': Aufbau allein löst es nicht', !judge(def, { seed: b.seed, soil: b.soil, parts: b.parts }));
+    expect(def.id + ': Musterlösung löst es', judge(def, sol));
+    expect(def.id + ': Texte für Hinweis vorhanden', def.texts && def.texts.length >= 1 && def.day > 0 && def.day <= P.DAYS);
+    /* Die Lösung nutzt nur Erlaubtes oder Feste */
+    for (const k of Object.keys(sol.parts)) expect(def.id + ': Lösung nutzt nur erlaubte Teile (' + k + ')', b.fixed.includes(k) || b.parts[k] || (def.allowed[k] || 0) > 0);
+    if (sol.soil !== b.soil) expect(def.id + ': Erde der Lösung erlaubt', def.allowed[sol.soil] > 0);
+    expect(def.id + ': feste Teile liegen im Aufbau', b.fixed.every((k) => k in b.parts));
+  }
+  expect('Licht: Lampe allein reicht nicht, Sonne schon', !judge(L.licht, fix(L.licht, { lampe: 'hell' })) && judge(L.licht, fix(L.licht, { sonne: 'hell' })) && !judge(L.licht, fix(L.licht, { sonne: 'schattig' })));
+  expect('Wasser: wenig und viel reichen nicht', !judge(L.wasser, fix(L.wasser, { kanne: 'wenig' })) && !judge(L.wasser, fix(L.wasser, { kanne: 'viel' })) && judge(L.wasser, fix(L.wasser, { kanne: 'genug' })));
+  expect('Wärme: Heizung und Eis reichen nicht, nichts schon', !judge(L.waerme, fix(L.waerme, { heizung: 'warm', eis: undefined })) && !judge(L.waerme, fix(L.waerme, { heizung: 'heiss', eis: undefined })) && !judge(L.waerme, fix(L.waerme, { eis: 'kuehl' })));
+  expect('Erde: Lehm und Sand reichen nicht', !judge(L.erde, fix(L.erde, {}, { soil: 'lehm' })) && !judge(L.erde, fix(L.erde, {}, { soil: 'sand' })));
+  expect('Dunkel: Kiste nötig, Tod zählt nicht', !judge(L.dunkel, fix(L.dunkel, {})) && !P.simulate(P.cond(fix(L.dunkel, { kiste: 'an' })), 12).etio === false);
+  expect('Profi: ein Fehler genügt nicht', ['sonne', 'kanne', 'eis'].every((k) => {
+    const st = L.profi.make().solve(); st.parts = { ...st.parts }; if (k === 'sonne') st.parts.sonne = 'schattig'; if (k === 'kanne') st.parts.kanne = 'wenig'; if (k === 'eis') st.parts.heizung = 'warm';
+    return !judge(L.profi, st);
+  }) && !judge(L.profi, { ...L.profi.make().solve(), soil: 'lehm' }));
+}
+
 /* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
 if (WW.buoyancy) {
   const B = WW.buoyancy, expect = (name, ok) => { if (!ok) problems.push('Schwimmlabor: ' + name); };
@@ -484,6 +587,37 @@ if (WW.buoyancy && WW.buoyancy.LEVELS) {
     st = setup(boot); boot.solve(st.items, st.tank); st.items[0].y = 100; st.items[0].vy = 0; st.items[0].y = 300; run(st);
     expect('U-Boot am Boden löst „schwebt“ nicht', !judge(boot, st).done);
   }
+}
+
+/* Schwerkraftlabor-Rätsel: Musterlösung löst, leere Werkbank und Fehlversuche nicht */
+if (WW.motion && WW.motion.LEVELS) {
+  const M = WW.motion, expect = (name, ok) => { if (!ok) problems.push('Schwerkraftlabor-Rätsel: ' + name); };
+  const bench = (def, W, H) => M.resetBench(M.newBench(W, H), def.setup);
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of M.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      const empty = bench(def, W, H);
+      M.runBench(empty, def.secs);
+      expect(name + ': leere Werkbank löst es nicht', !def.check(empty).done);
+      const b = bench(def, W, H);
+      def.solve(b);
+      expect(name + ': Musterlösung nutzt nur erlaubte Dinge', b.items.every((o) => (def.allowed[o.kind] || 0) >= b.items.filter((q) => q.kind === o.kind).length));
+      M.runBench(b, def.secs);
+      expect(name + ': Musterlösung löst es', def.check(b).done);
+      expect(name + ': alles bleibt im Bild', b.items.every((o) => Number.isFinite(o.x) && o.x > 0 && o.x < W && o.y > 0 && o.y < H));
+      expect(name + ': Statussatz ist vertont', [def.check(empty)].every((r) => !r.status || def.texts.includes(r.status)));
+    }
+  }
+  /* Falsche Wege */
+  const L = Object.fromEntries(M.LEVELS.map((l) => [l.id, l]));
+  const wrong = (id, prep, secs) => { const def = L[id], b = bench(def, 700, 480); prep(b); M.runBench(b, secs || def.secs); return def.check(b); };
+  expect('Klotz auf Eis bleibt nicht liegen', !wrong('liegen', (b) => { const o = M.newThing('klotz', 0, 0); M.placeOnRamp(b.world, o, 60); b.items.push(o); }).done);
+  expect('Klotz auf dem Boden gilt nicht', !wrong('liegen', (b) => { b.items.push(M.newThing('klotz', 600, 300)); }, 6).done);
+  expect('Flache Rampe: Kugel ist zu langsam', !wrong('tempo', (b) => { const o = M.newThing('stahl', 0, 0); M.placeOnRamp(b.world, o, 40); b.items.push(o); }).done);
+  expect('Langes Pendel schwingt zu langsam', !wrong('schnell', (b) => { b.pend.phi = 0.5; }).done);
+  expect('Pendel auf der Erde ist nicht auf dem Mond', !wrong('mond', (b) => { b.pend.phi = 0.5; }, 25).done);
+  expect('Feder auf der Erde fällt nicht wie die Kugel', !wrong('feder', (b) => { const w = b.world.floorY - 280; b.items.push(M.newThing('stahl', 400, w), M.newThing('feder', 500, w)); }, 25).done);
+  expect('Feder und Kugel in verschiedenen Höhen sind nicht gleichzeitig', !wrong('feder', (b) => { b.world.planet = 'mond'; b.items.push(M.newThing('stahl', 400, b.world.floorY - 150), M.newThing('feder', 500, 30)); }, 8).done);
 }
 
 /* Schwerkraftlabor: Fallen, Rollen, Rutschen, Pendel; Erde und Mond */
@@ -579,6 +713,28 @@ if (WW.sound) {
   expect('Ohne Luft kommt nichts an', wave(K.AIR.leer, 1) === 0 && wave(K.AIR.halb, 1) < wave(K.AIR.voll, 1));
   expect('Welle braucht Zeit zum Ziel', K.particle(900, 5, 1, 100, 90, 1) === 0 && K.particle(900, 11, 1, 100, 90, 1) !== 0);
   expect('Regler im sicheren Bereich', K.FMIN >= 100 && K.FMAX <= 1000 && K.MASTER <= 0.2);
+}
+
+/* Schall- und Wellenlabor-Rätsel: Musterlösung löst, leere Kammer und Fehlversuche nicht */
+if (WW.sound && WW.sound.LEVELS) {
+  const K = WW.sound, expect = (name, ok) => { if (!ok) problems.push('Schalllabor-Rätsel: ' + name); };
+  expect('mindestens 4 Stufen', K.LEVELS.length >= 4);
+  expect('Stufen-IDs sind einmalig', new Set(K.LEVELS.map((l) => l.id)).size === K.LEVELS.length);
+  for (const def of K.LEVELS) {
+    const name = def.id;
+    expect(name + ': id, title, task, hint, allowed, win', def.id && def.title && def.task && def.hint && def.win && def.allowed && typeof def.allowed === 'object');
+    expect(name + ': Texte sind Deutsch und ohne Rest', [def.title, def.task, def.hint, def.win, ...(def.texts || [])].every((t) => t && !/undefined|\[object/.test(t)));
+    expect(name + ': leere Kammer löst es nicht', !def.check({ src: null, air: 'voll' }).done);
+    const sol = def.solve();
+    expect(name + ': Musterlösung löst es', def.check(sol).done === true);
+    expect(name + ': Lösung nutzt eine erlaubte Quelle', (def.allowed[sol.src.kind] || 0) >= 1);
+    for (const kind of Object.keys(def.allowed)) expect(name + ': frisch eingesetzte Quelle (' + kind + ') löst es nicht', !def.check({ src: { kind, freq: 440, amp: 0.6, on: false, struck: false }, air: 'voll' }).done);
+    def.wrong().forEach((w, i) => expect(name + ': Fehlversuch ' + (i + 1) + ' löst es nicht', !def.check(w).done));
+    for (const st of [{ src: null, air: 'voll' }, sol, ...def.wrong()]) {
+      const s = def.check(st).status;
+      expect(name + ': Statustext steht in texts', s === undefined || s === '' || (def.texts || []).includes(s));
+    }
+  }
 }
 
 /* Vorlesen: Zu jedem Satz muss es eine aktuelle Aufnahme geben (python3 tools/vorlesen.py) */
