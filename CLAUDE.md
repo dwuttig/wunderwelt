@@ -113,7 +113,7 @@ berechnet, damit sie immer erreichbar sind.
 
 ## Rätselmodus (für alle Labore)
 
-Jedes Labor kann Rätsel haben (Licht, Strom und Schwerkraft sind fertig, Vorbilder; die Schwerkraft-Rätsel in `js/engine/motion-puzzles.js` prüfen den Stand der laufenden Rechnung mit `WW.motion.watch`). Die ganze
+Jedes Labor kann Rätsel haben (Licht, Strom, Magnet und Schwerkraft sind fertig, Vorbilder; Magnet: `js/engine/magnet-puzzles.js`, feste Teile mit `locked`, Stufe mit `latch` bleibt gelöst; die Schwerkraft-Rätsel in `js/engine/motion-puzzles.js` prüfen den Stand der laufenden Rechnung mit `WW.motion.watch`). Die ganze
 Bedienung steckt in `WW.lab.riddles` (`js/lab.js`): Knopf „🧩 Rätsel“ / „🔬 Frei
 ausprobieren“, Stufenliste 1…n (⭐ bei gelösten, im Browser gemerkt unter
 `wunderwelt-<id>-raetsel`), Aufgabe, „💡 Tipp“, Statuszeile, „⭐ Geschafft!“,

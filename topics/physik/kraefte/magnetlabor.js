@@ -69,6 +69,12 @@
     norden: 'Ohne Magnet in der Nähe zeigt die Kompassnadel nach <b>Norden</b> (oben).',
   };
 
+  /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen-texte.js) */
+  if (WW.speech) {
+    WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(MESSAGE), Object.values(WW.magnet.KINDS).map((k) => k.title),
+      WW.lab.riddleTexts(WW.magnet.LEVELS));
+  }
+
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
   const LIVE = '#ffd27a', COPPER = '#d08a4c';
@@ -272,6 +278,7 @@
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const objs = [];
     let selected = null, view = [0, 0, 1, 1], scale = 1, started = false;
+    let lastMessage = '', fitted = '';
     let showLines = true, showFilings = false, contacts = [], lines = [], linePath = null, dust = [], drawn = '';
 
     const canvas = h('canvas', { class: 'bench-canvas', 'aria-label': 'Werkbank mit Magneten' });
@@ -280,10 +287,11 @@
 
     const groups = {};
     for (const [id, k] of Object.entries(M.KINDS)) (groups[k.group] = groups[k.group] || []).push(id);
+    const sections = [], itemEls = {};
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'Aufs Brett ziehen oder antippen'),
-      ...Object.entries(groups).map(([name, ids]) => h('section', {},
+      ...Object.entries(groups).map(([name, ids]) => { const el = h('section', {},
         h('h3', {}, name),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: M.KINDS[id].title }, icon(id), h('span', {}, M.KINDS[id].title));
@@ -292,13 +300,14 @@
             drop: (at) => drop(id, at && toWorld({ clientX: at[0], clientY: at[1] })),
           }));
           b.addEventListener('click', (e) => { if (e.detail === 0) drop(id, null); });
+          itemEls[id] = b;
           return b;
-        })))));
+        }))); sections.push({ ids, el }); return el; }));
 
     const title = h('h2', {});
     const text = h('p', {});
     const status = h('p', { class: 'status' });
-    const read = speak && h('button', { class: 'ghost', onclick: () => speak(title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
+    const read = speak && h('button', { class: 'ghost', onclick: () => speak(rd.active ? rd.speak() : title.textContent + '. ' + text.textContent + ' ' + status.textContent, read) }, '🔊 Vorlesen');
     const toggle = (label, get, set) => {
       const b = h('button', { class: 'ghost', 'aria-pressed': String(get()), onclick: () => { set(!get()); b.classList.toggle('active', get()); b.setAttribute('aria-pressed', String(get())); drawn = ''; } }, label);
       b.classList.toggle('active', get());
@@ -306,27 +315,50 @@
     };
     const lineBtn = toggle('〰 Feldlinien', () => showLines, (v) => { showLines = v; });
     const dustBtn = toggle('∴ Eisenspäne', () => showFilings, (v) => { showFilings = v; });
-    const clear = h('button', { class: 'ghost', onclick: () => { objs.length = 0; select(null); } }, '↺ Alles Löschen');
+    const clear = h('button', { class: 'ghost', onclick: () => { objs.splice(0, objs.length, ...objs.filter((o) => o.locked)); if (rd.active) rd.active.latched = false; select(null); } }, '↺ Alles Löschen');
+    const about = h('div', { class: 'about' }, title, text, status);
+    /* Rätselmodus (gemeinsamer Baustein js/lab.js, Stufen in js/engine/magnet-puzzles.js) */
+    const rd = WW.lab.riddles({
+      h, id: 'magnetlabor', levels: M.LEVELS, bench, about,
+      samples: [...Object.values(MESSAGE), ...M.LEVELS.flatMap((l) => l.texts || [])],
+      refresh: () => refresh(),
+      load: (def) => {
+        fitBar();
+        const built = def.make(view[2], view[3]);
+        built.parts.forEach((p) => { p.locked = true; });
+        objs.splice(0, objs.length, ...built.parts);
+        select(null); drawn = '';
+        return built;
+      },
+      free: () => startFree(),
+      check: (a) => {
+        const r = a.def.check({ objs });
+        if (a.def.latch) { if (r.done) a.latched = true; r.done = !!a.latched; }
+        return { done: r.done, ok: r.ok, total: r.total, status: r.note || lastMessage };
+      },
+    });
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' },
-      h('div', { class: 'about' }, title, text, status),
-      h('div', { class: 'tools' }, read, voice && voice(), lineBtn, dustBtn, clear));
+      rd.el,
+      about,
+      h('div', { class: 'tools' }, read, voice && voice(), rd.modeBtn, lineBtn, dustBtn, clear));
     const ring = WW.lab.ring(bench, h);
     root.append(inventory, bench, bar);
 
-    const turnable = (o) => !M.KINDS[o.kind].compass;
+    const turnable = (o) => !M.KINDS[o.kind].compass && !o.locked;
     function actions(o) {
       const list = [];
+      if (o.locked && o.kind !== 'elektromagnet') return list;
       if (o.kind === 'elektromagnet') {
         list.push({ id: 'an', icon: o.on ? '⏻' : '⏼', label: o.on ? 'Strom ausschalten' : 'Strom einschalten', short: o.on ? 'Aus' : 'An', on: o.on, run: () => { o.on = !o.on; refresh(); } });
         list.push({ id: 'um', icon: '⇄', label: 'Plus und Minus tauschen', short: 'Umpolen', run: () => { o.flip = !o.flip; refresh(); } });
         list.push({ id: 'spule', icon: ['', '①', '②', '③'][o.turns || 2], label: 'Mehr oder weniger Windungen', short: 'Windungen', run: () => { o.turns = (o.turns || 2) % 3 + 1; refresh(); } });
       }
-      if (turnable(o)) {
+      if (turnable(o) && !o.locked) {
         list.push({ id: 'links', icon: '⟲', label: 'Nach links drehen', short: 'Links', run: () => turn(-45) });
         list.push({ id: 'rechts', icon: '⟳', label: 'Nach rechts drehen', short: 'Rechts', run: () => turn(45) });
       }
-      if (o.kind === 'stabmagnet' || o.kind === 'hufeisen') list.push({ id: 'umdrehen', icon: '↻', label: 'Umdrehen: Nordpol und Südpol tauschen die Seite', short: 'Umdrehen', run: () => turn(180) });
-      list.push({ id: 'weg', icon: '🗑', label: 'Löschen', short: 'Weg', run: () => take(o) });
+      if ((o.kind === 'stabmagnet' || o.kind === 'hufeisen') && !o.locked) list.push({ id: 'umdrehen', icon: '↻', label: 'Umdrehen: Nordpol und Südpol tauschen die Seite', short: 'Umdrehen', run: () => turn(180) });
+      if (!o.locked) list.push({ id: 'weg', icon: '🗑', label: 'Löschen', short: 'Weg', run: () => take(o) });
       return list;
     }
 
@@ -358,6 +390,7 @@
         else if (coilOff) s = MESSAGE.aus;
         else s = MESSAGE.probier;
       }
+      lastMessage = s;
       if (status.innerHTML !== s) status.innerHTML = s;
     }
     function refresh() {
@@ -365,7 +398,50 @@
       const name = NAMES[kind] || M.KINDS[kind].title;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
-      clear.hidden = !!selected || objs.length < 1;
+      clear.hidden = !!selected || !objs.some((o) => !o.locked);
+      clear.textContent = rd.active ? '↺ Neu starten' : '↺ Alles Löschen';
+      rd.refresh();
+      updateInventory();
+    }
+    /* Inventar: im Rätsel nur die erlaubten Teile, mit Rest-Anzahl */
+    function updateInventory() {
+      for (const { ids, el } of sections) {
+        let any = false;
+        for (const id of ids) {
+          const b = itemEls[id], limit = rd.limit(id);
+          const left = limit === null ? 1 : limit - objs.filter((o) => !o.locked && o.kind === id).length;
+          b.hidden = limit === 0;
+          b.disabled = left <= 0;
+          const label = M.KINDS[id].title + (limit ? ' ×' + Math.max(0, left) : '');
+          if (b.lastChild.textContent !== label) b.lastChild.textContent = label;
+          if (limit !== 0) any = true;
+        }
+        el.hidden = !any;
+      }
+    }
+    /* Die Leiste bekommt die Höhe ihres längsten Textes, damit die festen Teile eines Rätsels nicht verrutschen */
+    function fitBar() {
+      bar.style.minHeight = '';
+      const keep = [title.textContent, text.innerHTML, status.innerHTML];
+      let max = 0;
+      const tall = () => { max = Math.max(max, bar.offsetHeight); };
+      if (!rd.active) {
+        const longest = Object.values(MESSAGE).sort((a, b) => b.length - a.length).slice(0, 3);
+        for (const k of Object.keys(INFO)) for (const m of longest) { title.textContent = NAMES[k] || M.KINDS[k].title; text.innerHTML = INFO[k]; status.innerHTML = m; tall(); }
+      }
+      rd.measure(tall);
+      [title.textContent, text.innerHTML, status.innerHTML] = keep;
+      bar.style.minHeight = max + 'px';
+    }
+    /* Freie Werkbank: Stabmagnet, Kompass und Büroklammer liegen schon bereit */
+    function startFree() {
+      objs.splice(0, objs.length,
+        { kind: 'stabmagnet', x: view[2] * 0.32, y: view[3] * 0.5, angle: 0 },
+        { kind: 'kompass', x: view[2] * 0.78, y: view[3] * 0.26, angle: 0 },
+        { kind: 'klammer', x: view[2] * 0.78, y: view[3] * 0.72, angle: 0.4 },
+      );
+      select(null); drawn = '';
+      refresh(); fitBar();
     }
     function select(o) { selected = o; refresh(); }
     function turn(deg) {
@@ -373,13 +449,14 @@
       const step = Math.PI / 4;
       selected.angle = Math.round(((selected.angle || 0) + (deg * Math.PI) / 180) / (step / 3)) * (step / 3);
     }
-    function take(o) { objs.splice(objs.indexOf(o), 1); if (selected === o) select(null); refresh(); }
+    function take(o) { if (o.locked) return; objs.splice(objs.indexOf(o), 1); if (selected === o) select(null); refresh(); }
     const MARGIN = 40;
     const area = () => [MARGIN, MARGIN, view[2] - MARGIN, view[3] - MARGIN];
     const keep = (o) => { o.x = WW.clamp(o.x, MARGIN, view[2] - MARGIN); o.y = WW.clamp(o.y, MARGIN, view[3] - MARGIN); };
 
     /* Neues Teil aufs Brett legen. Ohne Ort: erster Platz weit weg von den anderen. */
     function drop(kind, at) {
+      if (rd.full(kind, objs.filter((x) => !x.locked && x.kind === kind).length)) return;
       const o = { kind, x: 0, y: 0, angle: 0, vx: 0, vy: 0, on: true, turns: 2, flip: false };
       if (at) [o.x, o.y] = at;
       else {
@@ -403,7 +480,7 @@
       const pt = toWorld(e);
       const o = [...objs].reverse().find((x) => M.inside(x, pt, 8));
       select(o || null);
-      if (o) {
+      if (o && !o.locked) {
         drag = { obj: o, id: e.pointerId, dx: o.x - pt[0], dy: o.y - pt[1], from: pt, moved: false };
         canvas.setPointerCapture(e.pointerId);
       }
@@ -436,18 +513,21 @@
       if (r.width < 2 || r.height < 2) return false;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(r.width * ratio), hh = Math.round(r.height * ratio);
+      const key = Math.round(r.width) + 'x' + Math.round(window.innerHeight);
+      if (fitted !== key && started) { fitted = key; fitBar(); }
       if (canvas.width !== w || canvas.height !== hh) {
         canvas.width = w; canvas.height = hh;
         scale = Math.min(1, r.width / 700, r.height / 480);
+        const old = view;
         view = [0, 0, r.width / scale, r.height / scale];
         if (!started) {
           started = true;
-          objs.push(
-            { kind: 'stabmagnet', x: view[2] * 0.32, y: view[3] * 0.5, angle: 0 },
-            { kind: 'kompass', x: view[2] * 0.78, y: view[3] * 0.26, angle: 0 },
-            { kind: 'klammer', x: view[2] * 0.78, y: view[3] * 0.72, angle: 0.4 },
-          );
+          fitted = key;
+          startFree();
           refresh();
+        } else if (rd.active) {
+          /* Rätsel: Bild wurde größer oder kleiner, alle Teile mitnehmen */
+          objs.forEach((p) => { p.x *= view[2] / old[2]; p.y *= view[3] / old[3]; });
         }
         objs.forEach(keep);
         drawn = '';
@@ -467,6 +547,7 @@
       const n = Math.max(1, Math.ceil(dt * 120));
       for (let i = 0; i < n; i++) contacts = M.step(objs, dt / n, held, area());
       explain();
+      rd.judge();
       /* Feldlinien und Späne nur neu rechnen, wenn sich ein Magnet verändert hat */
       const key = objs.filter(M.active).map((o) => [o.x, o.y, o.angle, M.strength(o)].map((v) => Math.round(v)).join()).join('|') + showLines + showFilings + view[2] + view[3];
       if (key !== drawn) {
