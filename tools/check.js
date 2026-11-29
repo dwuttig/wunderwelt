@@ -256,7 +256,7 @@ if (WW.circuit) {
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
@@ -347,6 +347,55 @@ if (WW.circuit && WW.circuit.LEVELS) {
       return lv.check({ parts: b.parts, res, main: C.main(res) });
     })();
     expect('Kreis ohne Schalter löst „Der Schalter“ nicht (mit Hinweis)', !direkt.done && !!direkt.note);
+  }
+}
+
+/* Magnetlabor-Rätsel: Musterlösung löst, leeres Brett nicht, Fehlversuche nicht */
+if (WW.magnet && WW.magnet.LEVELS) {
+  const M = WW.magnet, expect = (name, ok) => { if (!ok) problems.push('Magnetlabor-Rätsel: ' + name); };
+  /* Aufbau + Teile simulieren; prüft nach jeder Sekunde und bei latch schon zwischendurch */
+  const play = (def, W, H, extra, secs = 4) => {
+    const b = def.make(W, H);
+    b.parts.forEach((p) => { p.locked = true; });
+    const sol = extra ? b.solve() : { parts: [] };
+    const objs = [...b.parts, ...(extra ? sol.parts : [])];
+    let contacts = [], done = false;
+    for (let t = 0; t < secs; t += 1 / 120) {
+      contacts = M.step(objs, 1 / 120, null, [40, 40, W - 40, H - 40]);
+      if (def.latch && def.check({ objs }).done) done = true;
+    }
+    return { objs, done: done || def.check({ objs }).done, b };
+  };
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of M.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      expect(name + ': leeres Brett löst es nicht', !play(def, W, H, false).done);
+      const s = play(def, W, H, true);
+      expect(name + ': Musterlösung löst es', s.done);
+      expect(name + ': Teile liegen im Bild', s.objs.every((p) => p.x > 50 && p.x < W - 50 && p.y > 50 && p.y < H - 50));
+      const sol = def.make(W, H).solve();
+      for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
+      expect(name + ': feste Teile bleiben liegen', s.objs.filter((o) => o.locked).every((o, i) => { const q = def.make(W, H).parts[i]; return Math.abs(o.x - q.x) < 1e-6 && Math.abs(o.y - q.y) < 1e-6; }));
+    }
+  }
+  /* Falsche Wege */
+  {
+    const lv = (id) => M.LEVELS.find((l) => l.id === id), W = 700, H = 480;
+    const wrong = (id, build) => {
+      const def = lv(id), b = def.make(W, H);
+      b.parts.forEach((p) => { p.locked = true; });
+      const objs = [...b.parts, ...build(b.parts)];
+      let contacts = [], done = false;
+      for (let t = 0; t < 4; t += 1 / 120) { contacts = M.step(objs, 1 / 120, null, [40, 40, W - 40, H - 40]); if (def.latch && def.check({ objs }).done) done = true; }
+      return done || def.check({ objs }).done;
+    };
+    const mk = (kind, x, y, extra) => ({ kind, x, y, angle: 0, vx: 0, vy: 0, on: true, turns: 2, flip: false, ...extra });
+    expect('Kupfer und Gummi lösen „Was zieht der Magnet an?“ nicht', !wrong('eisen', ([m]) => [mk('kupfer', m.x + 90, m.y), mk('gummi', m.x - 90, m.y)]));
+    expect('Klammer am Magneten ohne Holz löst „Durch das Holz“ nicht', !wrong('holz', ([m]) => [mk('klammer', m.x + 80, m.y), mk('holz', m.x + 70, m.y - 120)]));
+    expect('Anziehende Pole lösen „Magnete stoßen sich ab“ nicht', !wrong('abstossen', ([m]) => [mk('stabmagnet', m.x + 190, m.y)]));
+    expect('Magnet unter dem Kompass (Nordpol nach oben) löst „Nadel nach unten“ nicht', !wrong('kompass', ([c]) => [mk('stabmagnet', c.x, c.y + 130, { angle: -Math.PI / 2 })]));
+    expect('Ausgeschalteter Elektromagnet löst „Strom macht Magnet“ nicht', !wrong('elektro', ([c]) => [mk('klammer', c.x + 95, c.y), mk('klammer', c.x - 95, c.y)]));
+    expect('Ausgeschaltet löst „Plus und Minus tauschen“ nicht', !wrong('umpolen', ([coil]) => { coil.on = false; return []; }));
   }
 }
 
@@ -473,6 +522,37 @@ if (WW.buoyancy) {
   r = settle('apfel', 'oel');
   const w = settle('apfel', 'wasser');
   expect('Apfel taucht in Öl tiefer ein als in Wasser', r.under > w.under + 0.05 && r.under < 1);
+}
+
+/* Schwerkraftlabor-Rätsel: Musterlösung löst, leere Werkbank und Fehlversuche nicht */
+if (WW.motion && WW.motion.LEVELS) {
+  const M = WW.motion, expect = (name, ok) => { if (!ok) problems.push('Schwerkraftlabor-Rätsel: ' + name); };
+  const bench = (def, W, H) => M.resetBench(M.newBench(W, H), def.setup);
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of M.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      const empty = bench(def, W, H);
+      M.runBench(empty, def.secs);
+      expect(name + ': leere Werkbank löst es nicht', !def.check(empty).done);
+      const b = bench(def, W, H);
+      def.solve(b);
+      expect(name + ': Musterlösung nutzt nur erlaubte Dinge', b.items.every((o) => (def.allowed[o.kind] || 0) >= b.items.filter((q) => q.kind === o.kind).length));
+      M.runBench(b, def.secs);
+      expect(name + ': Musterlösung löst es', def.check(b).done);
+      expect(name + ': alles bleibt im Bild', b.items.every((o) => Number.isFinite(o.x) && o.x > 0 && o.x < W && o.y > 0 && o.y < H));
+      expect(name + ': Statussatz ist vertont', [def.check(empty)].every((r) => !r.status || def.texts.includes(r.status)));
+    }
+  }
+  /* Falsche Wege */
+  const L = Object.fromEntries(M.LEVELS.map((l) => [l.id, l]));
+  const wrong = (id, prep, secs) => { const def = L[id], b = bench(def, 700, 480); prep(b); M.runBench(b, secs || def.secs); return def.check(b); };
+  expect('Klotz auf Eis bleibt nicht liegen', !wrong('liegen', (b) => { const o = M.newThing('klotz', 0, 0); M.placeOnRamp(b.world, o, 60); b.items.push(o); }).done);
+  expect('Klotz auf dem Boden gilt nicht', !wrong('liegen', (b) => { b.items.push(M.newThing('klotz', 600, 300)); }, 6).done);
+  expect('Flache Rampe: Kugel ist zu langsam', !wrong('tempo', (b) => { const o = M.newThing('stahl', 0, 0); M.placeOnRamp(b.world, o, 40); b.items.push(o); }).done);
+  expect('Langes Pendel schwingt zu langsam', !wrong('schnell', (b) => { b.pend.phi = 0.5; }).done);
+  expect('Pendel auf der Erde ist nicht auf dem Mond', !wrong('mond', (b) => { b.pend.phi = 0.5; }, 25).done);
+  expect('Feder auf der Erde fällt nicht wie die Kugel', !wrong('feder', (b) => { const w = b.world.floorY - 280; b.items.push(M.newThing('stahl', 400, w), M.newThing('feder', 500, w)); }, 25).done);
+  expect('Feder und Kugel in verschiedenen Höhen sind nicht gleichzeitig', !wrong('feder', (b) => { b.world.planet = 'mond'; b.items.push(M.newThing('stahl', 400, b.world.floorY - 150), M.newThing('feder', 500, 30)); }, 8).done);
 }
 
 /* Schwerkraftlabor: Fallen, Rollen, Rutschen, Pendel; Erde und Mond */
