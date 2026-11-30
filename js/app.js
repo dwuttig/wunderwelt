@@ -2,7 +2,12 @@
 (function (WW) {
   'use strict';
   const ui = document.getElementById('ui');
-  let stage;
+  let stage, flat;
+  /* Seite mit 2D-Bild (lesson.flat): 3D-Bühne schläft, die 2D-Bühne zeichnet. Sonst umgekehrt. */
+  const use2D = (on) => {
+    document.body.classList.toggle('flat-page', on);
+    if (on) { stage.sleep(); } else { flat.hide(); stage.wake(); }
+  };
 
   const h = (tag, attrs = {}, ...children) => {
     const el = document.createElement(tag);
@@ -65,6 +70,7 @@
       hero,
       cards.length ? h('div', { class: 'cards' }, ...cards)
         : h('p', { class: 'empty glass' }, empty)));
+    use2D(false);
     stage.pane = stage.caption = stage.onCalc = null;
     stage.show(art, view);
     stage.attach(hero);
@@ -72,6 +78,8 @@
 
   function lessonPage(section, topic, lesson, start) {
     let index = 0;
+    const is2D = !!lesson.flat;
+    use2D(is2D);
     const frame = h('div', { class: 'frame', role: 'img' });
     /* Themen mit lesson.window bekommen links ein Zusatzfenster. */
     let pane = null, caption = null;
@@ -95,7 +103,7 @@
     const prev = h('button', { class: 'ghost', onclick: () => go(index - 1) }, '‹ Zurück');
     const next = h('button', { class: 'primary', onclick: () => index < lesson.steps.length - 1 ? go(index + 1) : go(0) });
     const read = speech && h('button', { class: 'ghost', onclick: () => speak(stepParts(lesson.steps[index]), read) }, '🔊 Vorlesen');
-    const again = h('button', { class: 'ghost', onclick: () => stage.restart() }, '↻ Nochmal zeigen');
+    const again = h('button', { class: 'ghost', onclick: () => (is2D ? flat : stage).restart() }, '↻ Nochmal zeigen');
     const dots = h('div', { class: 'dots' }, ...lesson.steps.map((s, i) =>
       h('button', { 'aria-label': `Schritt ${i + 1}: ${s.title}`, title: s.title, onclick: () => go(i) })));
 
@@ -105,8 +113,8 @@
       h('section', { class: 'panel glass', 'aria-live': 'polite' }, text,
         h('div', { class: 'tools' }, read, speech && WW.speech.settings(h), again), dots,
         h('div', { class: 'steps' }, prev, next)),
-      h('p', { class: 'hint' }, 'Mit dem Finger oder der Maus drehen')));
-    stage.attach(frame);
+      !is2D && h('p', { class: 'hint' }, 'Mit dem Finger oder der Maus drehen')));
+    if (is2D) flat.attach(frame); else stage.attach(frame);
     stage.pane = pane;
     stage.caption = caption;
 
@@ -119,7 +127,7 @@
       body.innerHTML = step.text;
       fact.innerHTML = step.fact ? `<b>Wusstest du?</b> ${step.fact}` : '';
       fact.hidden = !step.fact;
-      frame.setAttribute('aria-label', '3D-Bild: ' + step.title);
+      frame.setAttribute('aria-label', (is2D ? 'Bild: ' : '3D-Bild: ') + step.title);
       prev.disabled = index === 0;
       next.textContent = index === lesson.steps.length - 1 ? 'Von vorn ↺' : 'Weiter ›';
       [...dots.children].forEach((d, k) => {
@@ -128,13 +136,14 @@
       });
       text.scrollTop = 0;
       let shown = -1;
-      stage.onCalc = null;
+      const calcHost = is2D ? flat : stage;
+      calcHost.onCalc = null;
       if (hasBoard) {
         const calc = step.calc || [];
         board.hidden = !calc.length;
         lines.replaceChildren(...calc.map((line) => h('li', { html: line })));
         written.textContent = step.written || '';
-        stage.onCalc = (n) => {
+        calcHost.onCalc = (n) => {
           if (n === shown) return;
           shown = n;
           [...lines.children].forEach((li, k) => {
@@ -145,7 +154,8 @@
           if (n > 0) lines.children[Math.min(n, calc.length) - 1].scrollIntoView({ block: 'nearest' });
         };
       }
-      stage.show(step.scene, step.view);
+      if (is2D) flat.show(step.scene, step.view, { still: step.still });
+      else stage.show(step.scene, step.view);
       history.replaceState(null, '', `#/${section.id}/${topic.id}/${lesson.id}/${index + 1}`);
     }
     go(start);
@@ -161,6 +171,7 @@
     const main = h('main', { class: 'lab' },
       crumbs([['Start', '#/'], [section.title, `#/${section.id}`], [topic.title, `#/${section.id}/${topic.id}`], [lesson.title]]));
     ui.append(main);
+    use2D(false);
     stage.pane = stage.caption = stage.onCalc = null;
     stage.show(() => {}, lesson.view);
     return lesson.play(main, { h, speak: speech && speak, voice: () => speech && WW.speech.settings(h) }) || null;
@@ -212,6 +223,8 @@
   try {
     stage = new WW.Stage(document.getElementById('stage'), document.getElementById('labels'));
     WW.stage = stage;
+    flat = new WW.flat.FlatStage(document.getElementById('flat'), document.getElementById('labels'));
+    WW.flatStage = flat;
     window.addEventListener('hashchange', route);
     window.addEventListener('pagehide', stopSpeaking);
     window.addEventListener('keydown', (e) => keys && keys(e.key));

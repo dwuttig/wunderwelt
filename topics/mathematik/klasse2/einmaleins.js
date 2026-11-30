@@ -83,6 +83,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'klasse2', id: 'einmaleins',
     title: 'Das kleine Einmaleins', summary: '2er, 5er und 10er-Reihe',
     view: { radius: 1.6 },

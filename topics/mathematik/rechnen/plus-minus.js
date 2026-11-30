@@ -113,6 +113,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'rechnen', id: 'addition',
     title: 'Addition', summary: 'Plus: Es kommt etwas dazu',
     view: { radius: 1.6 },
@@ -253,6 +254,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'rechnen', id: 'subtraktion',
     title: 'Subtraktion', summary: 'Minus: Es wird weniger',
     view: { radius: 1.6 },

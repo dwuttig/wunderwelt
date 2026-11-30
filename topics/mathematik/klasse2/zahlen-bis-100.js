@@ -104,6 +104,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'klasse2', id: 'zahlen-bis-100',
     title: 'Zahlen bis 100', summary: 'Zehner, Einer, Nachbarn, gerade und ungerade',
     view: { radius: 1.6 },

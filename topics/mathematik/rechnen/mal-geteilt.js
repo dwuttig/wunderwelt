@@ -97,6 +97,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'rechnen', id: 'multiplikation',
     title: 'Multiplikation', summary: 'Mal: gleiche Gruppen',
     view: { radius: 1.6 },
@@ -259,6 +260,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'rechnen', id: 'division',
     title: 'Division', summary: 'Geteilt: gerecht verteilen',
     view: { radius: 1.6 },

@@ -26,7 +26,10 @@ const files = walk('topics').filter((f) => f.endsWith('.js'))
 const problems = [];
 for (const f of files) { try { load(f); } catch (e) { problems.push(f + ': ' + e.message); } }
 
-function run(name, build, theme) {
+function run(name, build, theme, flat) {
+  if (flat) {
+    try { return WW.flat.selfTest(build); } catch (e) { problems.push(`${name}: ${e.message}\n    ${(e.stack || '').split('\n')[1] || ''}`); return 0; }
+  }
   const nodes = [], updaters = [], labels = [];
   let shown = 0;
   WW.decor = (WW.themes[theme] || {}).decor;
@@ -72,7 +75,7 @@ for (const s of WW.sections) {
         const name = `${s.id}/${t.id}/${l.id} Schritt ${i + 1} (${st.title})`;
         for (const key of ['title', 'text', 'scene']) if (!st[key]) problems.push(name + ': ' + key + ' fehlt');
         if (!st.scene) return;
-        const shown = run(name, st.scene, l.theme);
+        const shown = run(name, st.scene, l.theme, l.flat);
         if (st.calc && shown !== st.calc.length) problems.push(`${name}: calc zeigt ${shown} von ${st.calc.length} Zeilen`);
         steps++;
       });
