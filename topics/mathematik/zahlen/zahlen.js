@@ -96,52 +96,55 @@
 
   /* ---------- 6. Thermometer ---------- */
   function thermometer(scene) {
+    const F = WW.flat;
     const y = (d) => d * 0.17;
-    const ball = once('ball40', () => geo.sphere(1, 40));
-    const warm = mat({ color: '#ff5a45', flat: true }), cold = mat({ color: '#4ab0f0', flat: true });
-    scene.add(node({ geo: once('mathTube', () => geo.lathe([[0.001, -1.9], [0.26, -1.9], [0.26, 1.8], [0.2, 1.95], [0.001, 2]], 32)), mat: skin('#bfe0ee', '#ffffff', 0.08, { noise: 0 }), order: 1 }));
-    const bulb = scene.add(node({ geo: ball, mat: warm, pos: [0, -1.95, 0], scale: 0.36 }));
-    const column = scene.add(node({ geo: once('beam', () => geo.lathe([[0.001, 0], [1, 0], [1, 1], [0.001, 1]], 10)), mat: warm, pos: [0, -1.9, 0], scale: [0.13, 1, 0.13] }));
-    [10, 5, 0, -5, -10].forEach((d) => number(scene, d + ' °C', [-0.95, y(d), 0], d < 0 ? 'cold' : ''));
-    const snow = scene.add(cloud(40));
-    const heat = scene.add(cloud(1));
+    const warm = '#ff5a45', cold = '#4ab0f0';
+    const heat = scene.add(F.cloud(1));
+    scene.add(F.rect({ pos: [0, 0.05], w: 0.52, h: 3.95, color: '#bfe0ee', radius: 0.26, glow: 0.15, order: 1 })).alpha = 0.3;
+    scene.add(F.rect({ pos: [0, 0.05], w: 0.34, h: 3.8, color: '#10222e', radius: 0.17, order: 1.1 }));
+    const column = scene.add(F.rect({ pos: [0, 0], w: 0.13, h: 1, color: warm, radius: 0.06, glow: 0.4, order: 1.3 }));
+    const bulb = scene.add(F.disc({ pos: [0, -1.95], r: 0.36, color: warm, glow: 0.5, order: 1.4 }));
+    [10, 5, 0, -5, -10].forEach((d) => {
+      scene.add(F.line([-0.4, y(d)], [-0.28, y(d)], { color: d < 0 ? '#9fdcff' : '#ffe6c6', w: 0.03, order: 1.5 }));
+      number(scene, d + ' °C', [-0.95, y(d), 0], d < 0 ? 'cold' : '');
+    });
+    const snow = scene.add(F.cloud(40));
     const now = number(scene, '', [1.5, 0, 0], 'big');
     sparkle(scene);
     return (t) => {
       const degrees = t < 5 ? mix(8, 0, smooth(1.2, 4.2, t)) : mix(0, -6, smooth(5.2, 8, t));
-      const h = y(degrees) + 1.9;
-      column.scale = [0.13, h, 0.13];
-      column.mat = bulb.mat = degrees < -0.5 ? cold : warm;
+      const top = y(degrees), base = -1.9;
+      column.h = top - base; column.pos = [0, (top + base) / 2, 0];
+      column.color = bulb.color = degrees < -0.5 ? cold : warm;
       now.target = [1.5, y(degrees), 0];
       now.setText(Math.round(degrees).toString().replace('-', '−') + ' °C');
       const freeze = smooth(4.5, 7, t);
       for (let i = 0; i < 40; i++) {
         const f = ((i * 0.137) + t * 0.12) % 1;
-        snow.set(i, [Math.sin(i * 12.3) * 3.2, 2.4 - f * 4.6, Math.cos(i * 7.7) - 0.8], 0.14, '#e8f8ff', freeze * Math.sin(f * Math.PI), 'bubble');
+        snow.set(i, [Math.sin(i * 12.3) * 3.2, 2.4 - f * 4.6], 0.2, '#e8f8ff', freeze * Math.sin(f * Math.PI));
       }
-      heat.set(0, [2.8, 1.3, -0.5], 3, '#ffb050', 0.6 * (1 - freeze));
+      heat.set(0, [2.8, 1.3], 4.5, '#ffb050', 0.6 * (1 - freeze));
       scene.calc(reached(t, [0.5, 4.2, 8]));
     };
   }
 
   /* ---------- 7. Aufzug ---------- */
   function aufzug(scene) {
+    const F = WW.flat;
     const y = (f) => (f - 0.5) * 0.74;
-    const floorBox = once('floor3', () => geo.roundedBox(3.4, 0.07, 1.1, 0.3));
     for (let f = -2; f <= 3; f++) {
-      scene.add(node({ geo: floorBox, mat: f < 0 ? solid('#4a90b8', '#bfeaff') : solid('#d89058', '#ffe0b8'), pos: [0.2, y(f) - 0.34, 0] }));
+      scene.add(F.rect({ pos: [0.2, y(f) - 0.34], w: 3.4, h: 0.07, color: f < 0 ? '#4a90b8' : '#d89058', radius: 0.035, glow: 0.2 }));
       number(scene, f, [-1.95, y(f), 0], f < 0 ? 'cold' : '');
     }
-    const car = scene.add(node({ pos: [0.2, 0, 0] }));
-    car.add(node({ geo: once('car', () => geo.roundedBox(0.8, 0.62, 0.6, 0.3)), mat: skin('#ffd27a', '#fff4d8', 0.35, { emissive: 0.2 }) }));
-    const rider = bead({ add: (n) => car.add(n) }, 'coral', 0.18);
-    rider.pos = [0, -0.08, 0];
+    const car = scene.add(F.group({ pos: [0.2, 0], order: 2 }));
+    car.add(F.rect({ w: 0.8, h: 0.62, color: '#ffd27a', radius: 0.12, glow: 0.4, shine: 0.25 }));
+    const rider = car.add(F.disc({ r: 0.18, color: '#f0766a', pos: [0, -0.08] }));
     number(scene, 'Keller', [2.6, y(-1.5), 0], 'cold');
     number(scene, 'Erdgeschoss', [2.8, y(0), 0]);
     sparkle(scene);
     return (t) => {
       const floor = t < 5 ? mix(2, -2, smooth(1.2, 4.8, t)) : mix(-2, 1, smooth(5.8, 8.2, t));
-      car.pos[1] = y(floor);
+      car.pos = [0.2, y(floor), 0];
       scene.calc(reached(t, [0.5, 4.8, 8.2]));
     };
   }
@@ -171,6 +174,7 @@
     section: 'mathematik',
     topic: 'zahlen',
     id: 'positiv-negativ',
+    flat: true,
     title: 'Positive und negative Zahlen',
     summary: 'Von minus bis plus',
     view: { radius: 1.6 },

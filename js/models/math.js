@@ -15,6 +15,7 @@
 
   /* Zählkugel */
   function bead(scene, tone = 'amber', size = 0.22) {
+    if (scene.flat) return scene.add(WW.flat.bead(tone, size));
     const g = scene.add(node({ scale: size }));
     const ball = g.add(node({ geo: once('ball24', () => geo.sphere(1, 24)), mat: toneMat(tone) }));
     g.tone = (name) => { ball.mat = toneMat(name); };
@@ -31,6 +32,14 @@
 
   /* Flacher Teller (für Gruppen) */
   function plate(scene, pos, radius = 0.8) {
+    if (scene.flat) {
+      const F = WW.flat;
+      const g = scene.add(F.group({ pos, scale: radius, order: -1 }));
+      g.add(F.disc({ r: 0.95, color: '#a9d6e6', flat: true, glow: 0 }));
+      g.children[0].alpha = 0.22;
+      g.add(F.ring({ r: 1, w: 0.05, color: '#e8b078', glow: 0.3 }));
+      return g;
+    }
     const g = scene.add(node({ pos, scale: radius }));
     g.add(node({ geo: once('plate', () => geo.lathe([[0.001, -0.05], [0.9, -0.05], [1, 0.03], [0.001, 0.03]], 48)), mat: skin('#a9d6e6', '#ffffff', 0.16, { noise: 0 }), rot: [Math.PI / 2, 0, 0], order: -0.5 }));
     g.add(node({ geo: once('plateRim', () => geo.torus(1, 0.03)), mat: solid('#e8b078', '#ffe8c8', { emissive: 0.3 }), rot: [Math.PI / 2, 0, 0] }));
@@ -49,6 +58,7 @@
     const mid = (from + to) / 2;
     const x = (n) => (n - mid) * spacing;
     const line = (a, b, color) => {
+      if (scene.flat) { scene.add(WW.flat.line([x(a), y, 0], [x(b), y, 0], { color, w: 0.05, glow: 0.3, order: -1 })); return; }
       const l = scene.add(beam(color, 0.035));
       l.set([x(a), y, 0], [x(b), y, 0]);
       l.children[1].visible = false;
@@ -65,6 +75,10 @@
 
   /* Sprungbogen von Position xa nach xb */
   function hop(scene, xa, xb, y, height = 0.55, color = '#fff0c8') {
+    if (scene.flat) {
+      const pts = Array.from({ length: 13 }, (_, i) => { const p = i / 12; return [mix(xa, xb, p), y + Math.sin(p * Math.PI) * height]; });
+      return scene.add(WW.flat.poly(pts, { stroke: color, w: 0.045, glow: 0.3 }));
+    }
     const key = ['hop', xa, xb, y, height].join();
     const arc = once(key, () => geo.tube(Array.from({ length: 13 }, (_, i) => {
       const p = i / 12;
@@ -79,7 +93,7 @@
     const dir = Math.sign(steps);
     const arcs = Array.from({ length: Math.abs(steps) }, (_, i) => hop(scene, x(start + dir * i), x(start + dir * (i + 1)), y, 0.55, dir > 0 ? '#ffd08a' : '#9fdcff'));
     const me = bead(scene, 'coral', 0.19);
-    const glow = scene.add(cloud(1));
+    const glow = scene.add(scene.flat ? WW.flat.cloud(1) : cloud(1));
     return (t, t0 = 1, each = 0.9) => {
       const done = clamp((t - t0) / each, 0, Math.abs(steps));
       const i = Math.min(Math.abs(steps) - 1, Math.floor(done)), f = smooth(0, 1, done - i);
@@ -91,7 +105,7 @@
     };
   }
 
-  const sparkle = (scene, seed = 301) => scene.add(bubbles({ count: 18, inner: 4.2, outer: 7, size: 0.17, color: '#ffe8c0', seed, alpha: 0.55 }));
+  const sparkle = (scene, seed = 301) => scene.flat ? scene.add(WW.flat.sparkles({ seed })) : scene.add(bubbles({ count: 18, inner: 4.2, outer: 7, size: 0.17, color: '#ffe8c0', seed, alpha: 0.55 }));
 
   /* Wie viele Zeitpunkte sind schon erreicht? (für scene.calc) */
   const reached = (t, times) => times.filter((s) => t >= s).length;

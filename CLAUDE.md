@@ -231,6 +231,20 @@ Gemeinsam bleibt: Aufbau der Seiten, Bedienung, glasige leuchtende 3D-Modelle
 bleiben dunkel bis mittelhell. `WW.bubbles` mit `inner >= 2` ist Deko und
 nimmt automatisch das Aussehen der Welt an.
 
+## 2D-Entdeckungen (spart Strom)
+
+Entdeckungen, die kein echtes 3D brauchen (Perspektive/Drehen nicht wichtig), bekommen im
+`addLesson` `flat: true` und zeichnen mit der 2D-Bühne `js/engine/flat.js` (`WW.flat`, Kurzname `F`:
+`F.disc`, `F.rect`, `F.poly`, `F.line`, `F.arrow`, `F.text`, `F.group`, `F.path`, `F.cloud`, `F.sparkles`;
+Beschreibung im Kopf der Datei). Koordinaten: x rechts, y oben, (0,0) = Bildmitte, `view = { radius, target:[x,y] }`.
+Die 3D-Bühne schläft dann ganz (kein WebGL-Zeichnen), die 2D-Bühne zeichnet höchstens 30 Bilder
+pro Sekunde und spielt jede Szene **einmal** ab (`still` Sekunden am Schritt, Standard 14), danach
+zeichnet nichts mehr; Antippen oder „Nochmal zeigen“ spielt noch einmal. Deshalb keine `t % N`-Schleifen,
+sondern ein Schlussbild, das etwas erklärt. In Gruppen (`F.group`) ist die Drehrichtung von `rot` der von
+Top-Level-Knoten entgegengesetzt. Kacheln (`art`, `thumb`) bleiben 3D. `tools/check.js` zeichnet 2D-Szenen
+20 s lang mit einem Prüf-Zeichenstift. Die Bausteine in `WW.models.math` zeichnen bei `scene.flat` automatisch 2D.
+Bleiben 3D: Planeten, Tag und Nacht, Mondphasen, Formen und Körper, Viren, Bakterien, Herz, Verdauung (Drehen/Raum wichtig).
+
 ## Texte
 
 Du-Form, kurze Sätze, ein Gedanke je Absatz, wichtige Wörter in `<b>`.

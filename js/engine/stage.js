@@ -105,7 +105,9 @@
     constructor(canvas, labelLayer) {
       this.canvas = canvas;
       this.labelLayer = labelLayer;
-      this.renderer = new WW.Renderer(canvas);
+      this._renderer = null;   /* WebGL erst anlegen, wenn eine 3D-Seite es braucht */
+      this.asleep = false;
+      this.raf = 0;
       this.back = null;
       this.theme = '';
       this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -125,7 +127,28 @@
       this.paused = false;
       this.last = performance.now();
       this.setTheme('zelle');
-      requestAnimationFrame((t) => this.tick(t));
+      this.raf = requestAnimationFrame((t) => this.tick(t));
+    }
+
+    get renderer() { return this._renderer || (this._renderer = new WW.Renderer(this.canvas)); }
+
+    /* Für 2D-Seiten (js/engine/flat.js): 3D-Zeichnen ganz anhalten und Bild verstecken. */
+    sleep() {
+      this.asleep = true;
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.canvas.hidden = true;
+      this.labels.forEach((l) => l.el.remove());
+      this.labels = [];
+      if (this._renderer) this._renderer.release(this.nodes.concat(this.hud, this.inset));
+      this.nodes = []; this.hud = []; this.inset = []; this.updaters = [];
+    }
+    wake() {
+      if (!this.asleep) return;
+      this.asleep = false;
+      this.canvas.hidden = false;
+      this.last = performance.now();
+      if (!this.raf) this.raf = requestAnimationFrame((t) => this.tick(t));
     }
 
     /* Welt wechseln: Hintergrund, Deko und Oberflächenfarben. */
@@ -134,14 +157,14 @@
       WW.decor = WW.themes[theme].decor;
       document.documentElement.dataset.theme = theme;
       if (theme === this.theme) return;
-      if (this.back) this.renderer.release([this.back]);
+      if (this.back && this._renderer) this._renderer.release([this.back]);
       this.theme = theme;
       this.back = WW.themes[theme].backdrop();
     }
 
     /* Neue Szene aufbauen. build(scene) darf eine update(t, dt)-Funktion liefern. */
     show(build, view = {}) {
-      this.renderer.release(this.nodes.concat(this.hud, this.inset));
+      if (this._renderer) this._renderer.release(this.nodes.concat(this.hud, this.inset));
       this.inset = [];
       if (this.caption) this.caption.textContent = '';
       this.labels.forEach((l) => l.el.remove());
@@ -217,7 +240,8 @@
     }
 
     tick(now) {
-      requestAnimationFrame((t) => this.tick(t));
+      if (this.asleep) { this.raf = 0; return; }
+      this.raf = requestAnimationFrame((t) => this.tick(t));
       /* Verdeckter Tab: nichts zeichnen. Werkbänke (leere 3D-Szene, nur ruhiger
          Hintergrund) mit 30 statt 60 Bildern pro Sekunde, das halbiert die Grafikarbeit. */
       if (document.hidden) { this.last = now; return; }

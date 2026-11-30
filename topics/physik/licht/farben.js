@@ -68,49 +68,150 @@
     return g;
   }
 
+  /* ================= 2D-Bühne (WW.flat) ================= */
+  const F = WW.flat;
+  const TAU = Math.PI * 2;
+  const lerp2 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const clamp = WW.clamp;
+  /* Hex-Farbe mischen, Ergebnis wieder als Hex (für F.disc & Co.) */
+  const hexMix = (a, b, f) => {
+    const x = F.hex(a), y = F.hex(b);
+    return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, '0')).join('');
+  };
+  const sparkle = (scene, seed = 21) => scene.add(F.sparkles({ seed, spread: [3.6, 3], size: 0.13 }));
+
+  /* Lichtstrahl von a nach b: set(a, b, Anteil, Deckkraft, t) wie in 3D */
+  function fbeam(scene, color, radius = 0.05) {
+    const g = scene.add(F.group({ order: 1 }));
+    const wide = g.add(F.line([0, 0], [0, 0], { color, w: radius * 3.6, alpha: 0.2 }));
+    const core = g.add(F.line([0, 0], [0, 0], { color, w: radius * 1.5, glow: 0.45 }));
+    const dots = g.add(F.cloud(3));
+    g.visible = false;
+    g.set = (a, b, grow = 1, alpha = 1, t = 0) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * grow;
+      g.visible = len > 0.01 && alpha > 0.01;
+      g.alpha = alpha;
+      const e = lerp2(a, b, grow);
+      core.set(a, e); wide.set(a, e);
+      for (let i = 0; i < 3; i++) dots.set(i, lerp2(a, b, ((t * 0.5 + i / 3) % 1) * grow), radius * 6, color, 0.55);
+    };
+    return g;
+  }
+
+  /* Apfel (Radius ≈ 1); shine(0..1) = Helligkeit */
+  const APPLE_EDGE = Array.from({ length: 61 }, (_, i) => {
+    const a = (i / 60) * TAU, y = Math.sin(a);
+    const f = 1 - 0.3 * Math.exp(-(1 - y) * 14) - 0.16 * Math.exp(-(1 + y) * 16) + 0.04 * y;
+    return [Math.cos(a) * f, y * f];
+  });
+  function fapple(scene, pos, scale = 1, rot = 0, order = 1) {
+    const g = scene.add(F.group({ pos, scale, rot, order }));
+    let k = 1;
+    const dim = (hex) => F.mix('#000000', hex, k);
+    g.add(F.path((ctx) => {
+      ctx.strokeStyle = dim('#8a5a32'); ctx.lineWidth = 0.11; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0.6); ctx.quadraticCurveTo(0.04, 0.95, 0.18, 1.22); ctx.stroke();
+      ctx.save(); ctx.translate(0.46, 1.05); ctx.rotate(0.35);
+      ctx.fillStyle = dim('#5fae4a'); ctx.beginPath(); ctx.ellipse(0, 0, 0.36, 0.12, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      const gr = ctx.createRadialGradient(-0.35, 0.4, 0.05, 0, 0, 1.15);
+      gr.addColorStop(0, dim('#f0705e')); gr.addColorStop(0.5, dim('#c01c1e')); gr.addColorStop(1, dim('#85101a'));
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      APPLE_EDGE.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,170,190,0.3)'; ctx.lineWidth = 0.03; ctx.stroke();
+    }));
+    g.shine = (v) => { k = v; };
+    return g;
+  }
+
+  /* Lampe: leuchtende Kugel, shine(0..1) */
+  function flamp(scene, pos) {
+    const g = scene.add(F.group({ pos, order: 1 }));
+    const halo = g.add(F.cloud(1, { order: -1 }));
+    const ball = g.add(F.disc({ r: 0.42, color: '#fff0cf', glow: 0, flat: true }));
+    g.shine = (k) => {
+      ball.color = hexMix('#33383c', '#fff0cf', k);
+      halo.set(0, [0, 0], 3.4, '#ffe2a8', 0.75 * k);
+    };
+    g.shine(1);
+    return g;
+  }
+
+  /* Auge von der Seite, blickt nach links. open: Schnitt durch das Auge. */
+  function feye(scene, open, pos, scale = 1, rot = 0) {
+    return scene.add(F.path((ctx) => {
+      if (!open) {
+        const g = ctx.createRadialGradient(0.3, 0.3, 0.1, 0, 0, 1.4);
+        g.addColorStop(0, '#f6efe9'); g.addColorStop(1, '#bcb2ac');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1.4, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(207,238,255,0.8)'; ctx.beginPath(); ctx.ellipse(-1.18, 0, 0.42, 0.66, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#3f9fae'; ctx.beginPath(); ctx.ellipse(-1.3, 0, 0.13, 0.55, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#0c1418'; ctx.beginPath(); ctx.ellipse(-1.33, 0, 0.09, 0.27, 0, 0, TAU); ctx.fill();
+        return;
+      }
+      /* Sehnerv */
+      ctx.strokeStyle = '#e8b070'; ctx.lineWidth = 0.34; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(1.3, -0.2); ctx.quadraticCurveTo(2.2, -0.5, 3.0, -1.55); ctx.stroke();
+      /* Augapfel (aufgeschnitten) */
+      ctx.fillStyle = 'rgba(232,214,204,0.22)'; ctx.beginPath(); ctx.arc(0, 0, 1.4, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(232,200,184,0.75)'; ctx.lineWidth = 0.06; ctx.stroke();
+      /* Netzhaut */
+      ctx.strokeStyle = '#e0785c'; ctx.lineWidth = 0.13;
+      ctx.beginPath(); ctx.arc(0, 0, 1.31, -1.15, 1.15); ctx.stroke();
+      /* Hornhaut, Iris, Linse */
+      ctx.fillStyle = 'rgba(207,238,255,0.35)'; ctx.beginPath(); ctx.ellipse(-1.18, 0, 0.42, 0.66, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#3f9fae';
+      for (const s of [-1, 1]) { rr2(ctx, -1.39, s * 0.43 - 0.15, 0.16, 0.3, 0.06); ctx.fill(); }
+      ctx.fillStyle = 'rgba(191,232,246,0.7)'; ctx.shadowColor = '#bfe8f6'; ctx.shadowBlur = ctx.k * 0.15;
+      ctx.beginPath(); ctx.ellipse(-0.85, 0, 0.24, 0.55, 0, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0;
+    }, { pos, scale, rot, order: 0.5 }));
+  }
+  function rr2(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
   /* ---------- 1. Ohne Licht keine Farben ---------- */
   function dunkel(scene) {
-    const a = scene.add(apple({ pos: [0.7, -0.5, 0], scale: 1.35 }));
-    const l = scene.add(lamp({ pos: [-2.3, 1.5, 0.4] }));
-    const rays = [[0.1, 0.55, 0.9], [-0.55, 0.0, 1.0], [-0.4, -0.9, 0.9]].map((p) => ({ b: scene.add(beam('#fff1d0', 0.04)), p }));
-    glints(scene);
+    sparkle(scene);
+    const A = [0.7, -0.5];
+    const a = fapple(scene, A, 1.35);
+    const l = flamp(scene, [-2.3, 1.5]);
+    const rays = [125, 170, 205].map((d) => ({
+      b: fbeam(scene, '#fff1d0', 0.04),
+      p: [A[0] + Math.cos(d * Math.PI / 180) * 1.3, A[1] + Math.sin(d * Math.PI / 180) * 1.3],
+    }));
     const state = scene.label('Licht aus', l, [0, 0.5, 0]);
     scene.label('Apfel', a, [0.55, 0.6, 0.6]);
     return (t) => {
-      const q = t % 10;
-      const on = smooth(3, 3.8, q) * (1 - smooth(9.3, 10, q));
+      const on = smooth(3, 3.8, t);
       l.shine(on);
       a.shine(mix(0.07, 1, on));
-      a.rot[1] = Math.sin(t * 0.4) * 0.4;
-      rays.forEach(({ b, p }) => b.set(l.pos, p, smooth(3, 4, q), on * 0.8, t));
+      rays.forEach(({ b, p }) => b.set([-2.3, 1.5], p, smooth(3, 4, t), on * 0.8, t));
       state.setText(on > 0.5 ? 'Licht an!' : 'Licht aus');
     };
   }
 
   /* ---------- 2. Weißes Licht ist eine Mischung ---------- */
   function prisma(scene) {
-    const glass = once('prism', () => geo.prism(1.5, 1.1));
-    const p = scene.add(node({ geo: glass, mat: skin('#a9d6e6', '#ffffff', 0.12, { noise: 0 }), order: 0.5 }));
-    glass.edges.forEach(([a, b]) => {
-      const e = scene.add(beam('#7fa4b4', 0.02));
-      e.set(a, b);
-      e.children[1].visible = false;
-    });
-    const white = scene.add(beam('#fff4e0', 0.09));
-    const inside = scene.add(beam('#fff4e0', 0.09));
-    const rays = SPECTRUM.map(([, c]) => scene.add(beam(c, 0.065)));
-    glints(scene);
+    sparkle(scene);
+    const p = scene.add(F.poly([[0, 1.5], [-1.3, -0.75], [1.3, -0.75]], { fill: 'rgba(169,214,230,0.16)', stroke: '#9ac4d4', w: 0.045, glow: 0.5, order: 0.5 }));
+    const white = fbeam(scene, '#fff4e0', 0.09);
+    const inside = fbeam(scene, '#fff4e0', 0.09);
+    const rays = SPECTRUM.map(([, c]) => fbeam(scene, c, 0.065));
     scene.label('Weißes Licht', [-2.7, -0.75, 0]);
     scene.label('Glasprisma', p, [0, 1.5, 0.4]);
-    const red = scene.label('Rot', [3.1, -0.12, 0]);
-    const violet = scene.label('Violett', [2.5, -1.75, 0]);
+    const red = scene.label('Rot', [3.3, -0.12, 0]);
+    const violet = scene.label('Violett', [3.2, -2.0, 0]);
     return (t) => {
-      const q = t % 11;
-      const fade = 1 - smooth(10.3, 11, q);
-      white.set([-4, -1.1, 0], [-0.65, 0, 0], smooth(0.3, 2.2, q), fade, t);
-      inside.set([-0.65, 0, 0], [0.65, 0, 0], smooth(2.2, 2.8, q), fade * 0.6, t);
-      const out = smooth(2.8, 5, q);
-      rays.forEach((r, i) => r.set([0.65, 0.04 - i * 0.02, 0], [3.7, -0.15 - i * 0.37, 0], out, fade, t));
+      white.set([-4, -1.1], [-0.65, 0], smooth(0.3, 2.2, t), 1, t);
+      inside.set([-0.65, 0], [0.65, 0], smooth(2.2, 2.8, t), 0.6, t);
+      const out = smooth(2.8, 5, t);
+      rays.forEach((r, i) => r.set([0.65, 0.04 - i * 0.02], [3.5, -0.15 - i * 0.37], out, 1, t));
       red.visible = violet.visible = out > 0.9;
     };
   }
@@ -121,163 +222,144 @@
       const r = 3.1 - i * 0.2;
       const points = Array.from({ length: 41 }, (_, k) => {
         const a = (k / 40) * Math.PI;
-        return [-Math.cos(a) * r, Math.sin(a) * r - 1.5, 0];
+        return [-Math.cos(a) * r, Math.sin(a) * r - 1.5];
       });
-      return scene.add(node({ geo: once('arc' + i, () => geo.tube(points, 0.095, 120, 10)), mat: mat({ color: c, flat: true, opacity: 0.8, emissive: -0.12 }) }));
+      return scene.add(F.poly(points, { stroke: c, w: 0.2, glow: 0.35, order: 0.5 }));
     });
-    const total = 150;
-    const rain = scene.add(cloud(total));
+    const total = 90;
+    const rain = scene.add(F.cloud(total, { order: 1 }));
     const r = random(71);
-    const drops = Array.from({ length: total }, () => ({ x: (r() - 0.5) * 9, y: r() * 6, z: (r() - 0.5) * 3, s: 0.07 + r() * 0.12, v: 0.7 + r() * 0.8 }));
+    const drops = Array.from({ length: total }, () => ({ x: (r() - 0.5) * 9, y: r() * 6, s: 0.12 + r() * 0.2, v: 0.7 + r() * 0.8 }));
     scene.label('Regentropfen', [-2.6, 2.1, 0]);
-    const outer = scene.label('Rot ist außen', arcs[0], [1.55, 1.18, 0]);
+    const outer = scene.label('Rot ist außen', [1.55, 1.18, 0]);
     const inner = scene.label('Violett ist innen', [0, 0.6, 0]);
     return (t) => {
-      const q = t % 12;
       drops.forEach((d, i) => {
         const y = 3.5 - ((d.y + t * d.v) % 6);
-        rain.set(i, [d.x, y, d.z], d.s, '#d6f1ff', 0.75, 'bubble');
+        rain.set(i, [d.x, y], d.s, '#d6f1ff', 0.6);
       });
-      arcs.forEach((a, i) => { a.alpha = smooth(0.8 + i * 0.5, 2 + i * 0.5, q) * (1 - smooth(11.2, 12, q)); });
-      outer.visible = q > 2;
-      inner.visible = q > 4.5;
+      arcs.forEach((a, i) => { a.alpha = 0.85 * smooth(0.8 + i * 0.5, 2 + i * 0.5, t); });
+      outer.visible = t > 2;
+      inner.visible = t > 4.5;
     };
   }
 
   /* ---------- 4. Warum ist der Apfel rot? ---------- */
   function roterApfel(scene) {
-    const l = scene.add(lamp({ pos: [-3.1, 1.7, 0] }));
-    const a = scene.add(apple({ pos: [-0.2, -0.8, 0], scale: 1.15 }));
-    const e = scene.add(eye(false, { pos: [2.8, 1.15, 0], scale: 0.6, rot: [0, 0, 0.45] }));
+    sparkle(scene);
+    const l = flamp(scene, [-3.1, 1.7]);
+    fapple(scene, [-0.2, -0.8], 1.15);
+    const e = feye(scene, false, [2.8, 1.15], 0.6, 0.45);
     const incoming = SPECTRUM.map(([, c], i) => ({
-      b: scene.add(beam(c, 0.04)),
-      from: [-2.85 + i * 0.1, 1.55 - i * 0.08, 0.1],
-      to: [-1.15 + i * 0.2, -0.15 + i * 0.07 + Math.sin(i * 1.1) * 0.08, 0.75],
+      b: fbeam(scene, c, 0.04),
+      from: [-2.85 + i * 0.1, 1.55 - i * 0.08],
+      to: [-1.15 + i * 0.2, -0.15 + i * 0.07 + Math.sin(i * 1.1) * 0.08],
     }));
-    const back = [0, 1, 2].map(() => scene.add(beam('#ff4438', 0.055)));
-    const swallow = scene.add(cloud(6));
-    glints(scene);
+    const back = [0, 1, 2].map(() => fbeam(scene, '#ff4438', 0.055));
+    const swallow = scene.add(F.cloud(6, { order: 2 }));
     scene.label('Lampe', l, [0, 0.5, 0]);
     const red = scene.label('Nur Rot prallt ab', [0.95, 0.35, 0.8]);
     scene.label('Dein Auge', e, [0, 1.45, 0]);
     return (t) => {
-      const q = t % 11;
-      const fade = 1 - smooth(10.3, 11, q);
-      const down = smooth(0.4, 3, q);
+      const down = smooth(0.4, 3, t);
       incoming.forEach(({ b, from, to }, i) => {
-        b.set(from, to, down, fade, t);
-        const gulp = i === 0 ? 0 : smooth(2.8, 3.2, q) * (1 - smooth(3.4, 4.6, q));
+        b.set(from, to, down, 1, t);
+        const gulp = i === 0 ? 0 : smooth(2.8, 3.2, t) * (1 - smooth(3.4, 4.6, t));
         swallow.set(i, to, 0.3 + gulp * 0.6, SPECTRUM[i][1], gulp);
       });
-      const up = smooth(3.3, 5.5, q);
-      back.forEach((b, i) => b.set([-0.1 + i * 0.22, 0.0 - i * 0.2, 0.8], [2.05, 0.9 - i * 0.14, 0.2], up, fade, t));
+      const up = smooth(3.3, 5.5, t);
+      back.forEach((b, i) => b.set([-0.1 + i * 0.22, 0.0 - i * 0.2], [2.05, 0.9 - i * 0.14], up, 1, t));
       red.visible = up > 0.6;
-      a.rot[1] = 0;
     };
   }
 
   /* ---------- 5. Weiß und Schwarz ---------- */
   function weissSchwarz(scene) {
-    const ball = once('ball40', () => geo.sphere(1, 40));
-    const dark = mat({ color: '#141a1e', rim: '#4a5a66', spec: 0.35, rimPower: 3 });
-    const white = scene.add(node({ geo: ball, mat: mat({ color: '#f2eee8', rim: '#ffffff', emissive: 0.06, spec: 0.5 }), pos: [-1.8, -0.7, 0], scale: 1.05 }));
-    const black = scene.add(node({ geo: ball, mat: dark, pos: [1.8, -0.7, 0], scale: 1.05 }));
+    sparkle(scene);
+    const white = scene.add(F.disc({ pos: [-1.8, -0.7], r: 1.05, color: '#f2eee8', glow: 0.12, order: 0.5 }));
+    const black = scene.add(F.disc({ pos: [1.8, -0.7], r: 1.05, color: '#1a2228', glow: 0, order: 0.5 }));
+    scene.add(F.ring({ pos: [1.8, -0.7], r: 1.05, w: 0.025, color: '#5a6a76', order: 0.55 }));
     const sets = [white, black].map((target) => SPECTRUM.map(([, c], i) => {
       const x = target.pos[0] + (i - 2.5) * 0.25;
-      return { b: scene.add(beam(c, 0.032)), r: scene.add(beam(c, 0.032)), from: [x * 0.45 + (i - 2.5) * 0.12, 2.7, 0], hit: [x, 0.26 - Math.pow(i - 2.5, 2) * 0.03, 0.2], c, i };
+      return { b: fbeam(scene, c, 0.032), r: fbeam(scene, c, 0.032), from: [x * 0.45 + (i - 2.5) * 0.12, 2.7], hit: [x, 0.26 - Math.pow(i - 2.5, 2) * 0.03], i };
     }));
-    const warm = scene.add(cloud(1));
-    glints(scene);
+    const warm = scene.add(F.cloud(1, { order: 0.6 }));
     const wl = scene.label('Weiß', white, [0, -0.35, 1]);
     const bl = scene.label('Schwarz', black, [0, -0.35, 1]);
     return (t) => {
-      const q = t % 10;
-      const fade = 1 - smooth(9.3, 10, q);
       sets.forEach((rays, side) => rays.forEach(({ b, r, from, hit, i }) => {
-        b.set(from, hit, smooth(0.4, 2.8, q), fade, t);
+        b.set(from, hit, smooth(0.4, 2.8, t), 1, t);
         const a = Math.PI * (0.97 - i * 0.075);
-        const to = [-1.8 + Math.cos(a) * 2.5, -0.1 + Math.sin(a) * 1.35, 0.3];
-        r.set(hit, to, side === 0 ? smooth(2.9, 4.6, q) : 0, fade, t);
+        const to = [-1.8 + Math.cos(a) * 1.9, -0.1 + Math.sin(a) * 1.35];
+        r.set(hit, to, side === 0 ? smooth(2.9, 4.6, t) : 0, 1, t);
       }));
-      const heat = smooth(3.2, 6, q) * fade;
-      warm.set(0, [1.8, -0.7, 0], 3.6, '#ff6a30', heat * (0.3 + 0.05 * Math.sin(t * 5)));
-      wl.setText(q > 3.5 ? 'Weiß: wirft alles zurück' : 'Weiß');
-      bl.setText(q > 3.5 ? 'Schwarz: schluckt alles' : 'Schwarz');
+      const heat = smooth(3.2, 6, t);
+      warm.set(0, [1.8, -0.7], 3.6, '#ff6a30', heat * (0.3 + 0.05 * Math.sin(t * 5)));
+      wl.setText(t > 3.5 ? 'Weiß: wirft alles zurück' : 'Weiß');
+      bl.setText(t > 3.5 ? 'Schwarz: schluckt alles' : 'Schwarz');
     };
   }
 
   /* ---------- 6. Das Auge ---------- */
   function auge(scene) {
-    const e = scene.add(eye(true, { pos: [0.5, 0, 0] }));
-    const a = scene.add(apple({ pos: [-3.4, -0.1, 0], scale: 0.62 }));
-    const picture = scene.add(apple({ pos: [1.68, 0, -0.05], scale: 0.3, rot: [0, 0, Math.PI] }));
-    const top = [scene.add(beam('#ffd27a', 0.025)), scene.add(beam('#ffd27a', 0.025))];
-    const bottom = [scene.add(beam('#9fe6ff', 0.025)), scene.add(beam('#9fe6ff', 0.025))];
-    glints(scene);
+    sparkle(scene);
+    const e = feye(scene, true, [0.5, 0]);
+    fapple(scene, [-3.0, -0.1], 0.62);
+    const picture = fapple(scene, [1.68, 0], 0.3, Math.PI, 2);
+    const top = [fbeam(scene, '#ffd27a', 0.025), fbeam(scene, '#ffd27a', 0.025)];
+    const bottom = [fbeam(scene, '#9fe6ff', 0.025), fbeam(scene, '#9fe6ff', 0.025)];
     scene.label('Pupille', e, [-1.35, 0.32, 0]);
     scene.label('Linse', e, [-0.85, -0.5, 0.1]);
     scene.label('Netzhaut', e, [0.8, 1.02, 0]);
     scene.label('Zum Gehirn', e, [2.5, -0.95, -0.2]);
     const pl = scene.label('Bild steht Kopf', picture, [0, -1.1, 0]);
     return (t) => {
-      const q = t % 11;
-      const fade = 1 - smooth(10.3, 11, q);
-      const a1 = smooth(0.5, 2.5, q), a2 = smooth(2.5, 3.8, q);
-      const pupil = [-0.82, 0, 0.05];
-      top[0].set([-3.35, 0.45, 0], pupil, a1, fade, t);
-      top[1].set(pupil, [1.7, -0.32, 0], a2, fade, t);
-      bottom[0].set([-3.4, -0.65, 0], pupil, a1, fade, t);
-      bottom[1].set(pupil, [1.7, 0.29, 0], a2, fade, t);
-      picture.alpha = smooth(3.5, 4.5, q) * fade;
-      pl.visible = q > 4.5;
-      a.rot[1] = 0;
+      const a1 = smooth(0.5, 2.5, t), a2 = smooth(2.5, 3.8, t);
+      const pupil = [-0.82, 0];
+      top[0].set([-2.95, 0.45], pupil, a1, 1, t);
+      top[1].set(pupil, [1.7, -0.32], a2, 1, t);
+      bottom[0].set([-3.0, -0.65], pupil, a1, 1, t);
+      bottom[1].set(pupil, [1.7, 0.29], a2, 1, t);
+      picture.alpha = smooth(3.5, 4.5, t);
+      pl.visible = t > 4.5;
     };
   }
 
   /* ---------- 7. Zapfen und Stäbchen ---------- */
   function zapfen(scene) {
-    const height = (x, z) => -1.5 - 0.05 * (x * x + z * z);
-    scene.add(node({
-      geo: once('floor', () => geo.computeNormals(geo.surface((u, v) => {
-        const a = u * Math.PI * 2, d = v * 3.7 + 0.001;
-        const x = Math.cos(a) * d, z = -Math.sin(a) * d * 0.7;
-        return [x, height(x, z), z];
-      }, 64, 14))),
-      mat: skin('#c9705a', '#ffb898', 0.45, { noise: 0.4, noiseScale: 3 }),
-    }));
-    const cone = once('cone', () => geo.lathe([[0.001, 0], [0.09, 0], [0.1, 0.4], [0.2, 0.62], [0.19, 0.85], [0.11, 1.15], [0.04, 1.42], [0.001, 1.46]], 14));
-    const rod = once('rod', () => geo.lathe([[0.001, 0], [0.05, 0], [0.055, 0.6], [0.1, 0.75], [0.1, 1.65], [0.07, 1.72], [0.001, 1.74]], 10));
-    const kinds = ['#ff5a4a', '#52e070', '#4f8cff'].map((c) => solid(c, '#ffffff', { emissive: 0.05 }));
-    const rodMat = solid('#b9c4cc', '#ffffff', { emissive: 0.05 });
-    const r = random(83);
+    const base = -1.3;
+    scene.add(F.rect({ pos: [0, base - 0.3], w: 7.6, h: 0.6, color: '#c9705a', radius: 0.15, shine: 0.25, order: 0 }));
+    const kinds = ['#ff5a4a', '#52e070', '#4f8cff'];
+    const coneHalf = [[0.09, 0], [0.1, 0.4], [0.2, 0.62], [0.19, 0.85], [0.11, 1.15], [0.04, 1.42]];
+    const rodHalf = [[0.05, 0], [0.055, 0.6], [0.1, 0.75], [0.1, 1.65], [0.07, 1.72]];
+    const outline = (h, tip) => h.map(([x, y]) => [x, y]).concat([[0, tip]], h.slice().reverse().map(([x, y]) => [-x, y]));
     const cells = [];
-    for (let ix = 0; ix < 9; ix++) {
-      for (let iz = 0; iz < 4; iz++) {
-        const x = -2.9 + ix * 0.72 + (iz % 2) * 0.36 + (r() - 0.5) * 0.15;
-        const z = -1.5 + iz * 0.95 + (r() - 0.5) * 0.2;
-        const kind = (ix + iz * 2) % 4;
-        scene.add(node({ geo: kind === 3 ? rod : cone, mat: kind === 3 ? rodMat : kinds[kind], pos: [x, height(x, z), z], scale: 0.85 + r() * 0.2 }));
-        cells.push({ x, z, kind });
-      }
+    for (let i = 0; i < 12; i++) {
+      const kind = i % 4, x = -2.75 + i * 0.5;
+      const node = scene.add(F.poly(kind === 3 ? outline(rodHalf, 1.74) : outline(coneHalf, 1.46),
+        { fill: kind === 3 ? '#b9c4cc' : kinds[kind], pos: [x, base], order: 0.5 }));
+      cells.push({ x, kind, node });
     }
-    const glow = scene.add(cloud(cells.length));
-    const total = 60;
-    const rain = scene.add(cloud(total));
-    const drops = Array.from({ length: total }, () => ({ x: (r() - 0.5) * 6, z: (r() - 0.5) * 3, p: r() }));
-    const pick = (k) => cells.filter((c) => c.kind === k).sort((a, b) => b.z - a.z || a.x - b.x);
-    scene.label('Zapfen', [pick(0)[1].x, height(0, 1) + 1.35, pick(0)[1].z]);
-    scene.label('Stäbchen', [pick(3)[2].x, height(0, 1) + 1.55, pick(3)[2].z]);
+    const glow = scene.add(F.cloud(cells.length, { order: 0.8 }));
+    const total = 50;
+    const rain = scene.add(F.cloud(total, { order: 0.9 }));
+    const r = random(83);
+    const drops = Array.from({ length: total }, () => ({ x: (r() - 0.5) * 6, p: r() }));
+    scene.label('Zapfen', [cells[4].x, base + 1.46, 0]);
+    scene.label('Stäbchen', [cells[7].x, base + 1.74, 0]);
     const light = scene.label('Rotes Licht', [0, 2.1, 0]);
     const phases = [['Rotes Licht', '#ff5a4a'], ['Grünes Licht', '#52e070'], ['Blaues Licht', '#4f8cff']];
     return (t) => {
-      const q = t % 12;
-      const k = Math.floor(q / 4), part = q % 4;
-      const on = smooth(0.9, 1.7, part) * (1 - smooth(3.4, 4, part));
-      kinds.forEach((m, i) => { m.emissive = i === k ? 0.05 + on * 0.75 : 0.02; });
-      cells.forEach((c, i) => glow.set(i, [c.x, height(c.x, c.z) + 0.85, c.z], 1.5, phases[k][1], c.kind === k ? on * 0.55 : 0));
+      const k = Math.min(2, Math.floor(t / 4)), part = t - k * 4;
+      const on = smooth(0.9, 1.7, part) * (k === 2 ? 1 : 1 - smooth(3.4, 4, part));
+      cells.forEach((c, i) => {
+        const lit = c.kind === k ? on : 0;
+        if (c.kind < 3) c.node.fill = hexMix(kinds[c.kind], '#ffffff', lit * 0.45);
+        glow.set(i, [c.x, base + 0.85], 1.5, phases[k][1], c.kind === k ? on * 0.55 : 0);
+      });
       drops.forEach((d, i) => {
         const f = (d.p + t * 0.45) % 1;
-        rain.set(i, [d.x, 2.4 - f * 2.8, d.z], 0.16, phases[k][1], Math.sin(f * Math.PI) * smooth(0, 0.5, part) * (1 - smooth(3.4, 4, part)), 'bubble');
+        rain.set(i, [d.x, 2.2 - f * 2.4], 0.22, phases[k][1], Math.sin(f * Math.PI) * smooth(0, 0.5, part) * (k === 2 ? 1 : 1 - smooth(3.4, 4, part)));
       });
       light.setText(phases[k][0]);
     };
@@ -285,27 +367,33 @@
 
   /* ---------- 8. Das Gehirn mischt ---------- */
   function mischen(scene) {
-    const disc = once('disc', () => geo.lathe([[0.001, 0], [1, 0]], 96));
-    scene.add(node({ geo: disc, mat: mat({ color: '#03070a', flat: true, opacity: 0.82 }), pos: [0, 0, -0.1], rot: [Math.PI / 2, 0, 0], scale: 3, order: -1 }));
-    scene.add(node({ geo: once('rimRing', () => geo.torus(3, 0.04)), mat: solid('#e8b078', '#ffe8c8', { emissive: 0.3 }), pos: [0, 0, -0.1], rot: [Math.PI / 2, 0, 0] }));
+    sparkle(scene);
+    scene.add(F.path((ctx) => {
+      ctx.fillStyle = 'rgba(3,7,10,0.82)'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#e8b078'; ctx.lineWidth = 0.05; ctx.shadowColor = '#e8b078'; ctx.shadowBlur = ctx.k * 0.1; ctx.stroke();
+    }, { order: -1 }));
     const angles = [150, 30, 270].map((d) => d * Math.PI / 180);
-    const lights = [[0.85, 0.03, 0.02], [0.02, 0.72, 0.04], [0.04, 0.1, 0.9]].map((c, i) =>
-      scene.add(node({ geo: disc, mat: mat({ color: c, flat: true, add: true, opacity: 1 }), rot: [Math.PI / 2, 0, 0], scale: 1.35, pos: [0, 0, i * 0.01] })));
-    glints(scene);
+    const cols = ['#d90805', '#05b80a', '#0a1ae6'];
+    const lights = cols.map((c, i) => scene.add(F.path((ctx) => {
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.35);
+      g.addColorStop(0, c); g.addColorStop(0.85, c); g.addColorStop(1, F.rgba(c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1.35, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }, { order: i * 0.01 })));
     const names = ['Rot', 'Grün', 'Blau'].map((n, i) => scene.label(n, lights[i], [0, 0, 0]));
     const mixes = [['Gelb', 90], ['Pink', 210], ['Türkis', 330]].map(([n, d]) => {
       const a = d * Math.PI / 180;
-      return scene.label(n, [Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0.1]);
+      return scene.label(n, [Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0]);
     });
-    const white = scene.label('Weiß', [0, 0, 0.1]);
+    const white = scene.label('Weiß', [0, 0, 0]);
     return (t) => {
-      const q = t % 12;
-      const join = smooth(1.5, 5, q) * (1 - smooth(10.5, 12, q));
+      const join = smooth(1.5, 5, t);
       const d = mix(1.65, 0.8, join);
       lights.forEach((l, i) => {
-        l.pos = [Math.cos(angles[i]) * d, Math.sin(angles[i]) * d, i * 0.01];
+        l.pos = [Math.cos(angles[i]) * d, Math.sin(angles[i]) * d, 0];
         const out = mix(0, 0.55, join);
-        names[i].offset = [Math.cos(angles[i]) * out, 0, -Math.sin(angles[i]) * out];
+        names[i].offset = [Math.cos(angles[i]) * out, Math.sin(angles[i]) * out, 0];
       });
       mixes.forEach((m) => { m.visible = join > 0.95; });
       white.visible = join > 0.95;
@@ -318,6 +406,7 @@
     id: 'farben',
     title: 'Farben',
     summary: 'Wie Farben entstehen und warum wir sie sehen',
+    flat: true,
     view: { radius: 2 },
     art: (scene) => {
       const g = scene.add(node());
@@ -334,49 +423,49 @@
         title: 'Ohne Licht keine Farben',
         text: '<p>Im dunklen Zimmer siehst du keine Farben. Erst wenn <b>Licht</b> auf einen Gegenstand fällt, kannst du ihn sehen.</p><p>Licht kommt zum Beispiel von der <b>Sonne</b> oder von einer <b>Lampe</b>.</p>',
         fact: 'Licht ist unglaublich schnell: Von der Sonne bis zur Erde braucht es nur etwa 8 Minuten.',
-        scene: dunkel, view: { radius: 2.6, pitch: 0.1 },
+        scene: dunkel, view: { radius: 3.0, target: [-0.3, 0] }, still: 8,
       },
       {
         title: 'Weißes Licht ist bunt',
         text: '<p>Sonnenlicht sieht weiß aus. In Wirklichkeit ist es eine <b>Mischung aus vielen Farben</b>.</p><p>Ein <b>Prisma</b> aus Glas knickt jede Farbe ein bisschen anders ab. So werden die Farben getrennt.</p>',
         fact: 'Der Forscher Isaac Newton hat das vor mehr als 300 Jahren mit solchen Prismen untersucht.',
-        scene: prisma, view: { radius: 2.6, pitch: 0.08, target: [0, -0.3, 0] },
+        scene: prisma, view: { radius: 3.0, target: [0.5, -0.4] }, still: 8,
       },
       {
         title: 'Der Regenbogen',
         text: '<p>Regentropfen wirken wie viele winzige Prismen. Sie trennen das Sonnenlicht in seine Farben.</p><p>Einen <b>Regenbogen</b> siehst du, wenn es vor dir regnet und die <b>Sonne hinter dir</b> scheint.</p>',
         fact: 'Die Reihenfolge ist immer gleich: Rot, Orange, Gelb, Grün, Blau, Violett – von außen nach innen.',
-        scene: regenbogen, view: { radius: 2.8, pitch: 0.05 },
+        scene: regenbogen, view: { radius: 2.8, target: [0, 0] }, still: 9,
       },
       {
         title: 'Warum ist der Apfel rot?',
         text: '<p>Das Licht mit allen Farben trifft auf den Apfel.</p><p>Die Schale <b>schluckt</b> die meisten Farben. Vor allem das <b>rote Licht prallt ab</b> und fliegt in dein Auge. Darum sieht der Apfel rot aus.</p>',
         fact: 'Ein grünes Blatt wirft vor allem grünes Licht zurück. Die anderen Farben nutzt die Pflanze zum großen Teil zum Wachsen.',
-        scene: roterApfel, view: { radius: 2.8, pitch: 0.1, target: [0, 0.5, 0] },
+        scene: roterApfel, view: { radius: 3.4, target: [0.1, 0.3] }, still: 8,
       },
       {
         title: 'Weiß und Schwarz',
         text: '<p>Etwas <b>Weißes</b> wirft fast alle Farben zurück. Zusammen sehen sie weiß aus.</p><p>Etwas <b>Schwarzes</b> schluckt fast alles Licht. Zu deinem Auge kommt kaum etwas zurück.</p>',
         fact: 'Das geschluckte Licht wird zu Wärme. Deshalb wird dir in einem schwarzen T-Shirt in der Sonne schneller heiß.',
-        scene: weissSchwarz, view: { radius: 2.7, pitch: 0.08, target: [0, 0.3, 0] },
+        scene: weissSchwarz, view: { radius: 3.0, target: [-0.3, 0.4] }, still: 8,
       },
       {
         title: 'Das Licht kommt ins Auge',
         text: '<p>Das Licht schlüpft durch die <b>Pupille</b>, das schwarze Loch in der Mitte deines Auges.</p><p>Die <b>Linse</b> bündelt es. Hinten auf der <b>Netzhaut</b> entsteht ein kleines Bild – und das steht auf dem Kopf!</p>',
         fact: 'Dein Gehirn ist daran gewöhnt. Du siehst alles richtig herum.',
-        scene: auge, view: { radius: 3, pitch: 0.05, target: [-0.35, 0, 0] },
+        scene: auge, view: { radius: 3.3, target: [0.1, -0.2] }, still: 8,
       },
       {
         title: 'Zapfen und Stäbchen',
         text: '<p>Auf der Netzhaut sitzen Millionen winziger Sinneszellen.</p><p>Die <b>Zapfen</b> erkennen Farben. Es gibt drei Sorten: für <b>Rot</b>, <b>Grün</b> und <b>Blau</b>.</p><p>Die <b>Stäbchen</b> helfen dir, bei wenig Licht zu sehen, aber nur hell und dunkel.</p>',
         fact: 'Darum sehen in der Nacht alle Dinge fast grau aus. Die Zellen sind hier bunt gemalt, damit du die Sorten unterscheiden kannst.',
-        scene: zapfen, view: { radius: 2.7, pitch: 0.32, target: [0, 0.1, 0] },
+        scene: zapfen, view: { radius: 2.7, target: [0, 0.1] }, still: 12,
       },
       {
         title: 'Dein Gehirn mischt die Farben',
         text: '<p>Die Zapfen schicken Nachrichten an dein <b>Gehirn</b>. Es setzt daraus alle Farben zusammen.</p><p>Melden sich die roten und die grünen Zapfen zugleich, siehst du <b>Gelb</b>. Melden sich alle drei kräftig, siehst du <b>Weiß</b>.</p>',
         fact: 'Bildschirme mischen genauso: nur mit roten, grünen und blauen Lichtpunkten. Beim Malen mit dem Farbkasten ist das Mischen anders.',
-        scene: mischen, view: { radius: 3.2, pitch: 0 },
+        scene: mischen, view: { radius: 3.2, target: [0, 0] }, still: 8,
       },
     ],
   });

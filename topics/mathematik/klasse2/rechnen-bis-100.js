@@ -77,6 +77,7 @@
   }
 
   WW.addLesson({
+    flat: true,
     section: 'mathematik', topic: 'klasse2', id: 'rechnen-bis-100',
     title: 'Rechnen bis 100', summary: 'Plus und Minus über den Zehner',
     view: { radius: 1.6 },
