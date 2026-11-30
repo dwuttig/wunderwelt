@@ -105,6 +105,11 @@ die Rotkohl-Farbskala sauer/neutral/Base. Rechnung in `js/engine/mixing.js`
 werden können), in `tools/check.js` geprüft. Nur harmlose Stoffe, mit Hinweis, zu
 Hause nur mit Erwachsenen zu mischen.
 
+Achtes Beispiel: Mathematik › Mathe Klasse 2 › Zahlenwerkstatt (`topics/mathematik/klasse2/zahlenwerkstatt.js`):
+Zehnerstangen und Einerwürfel auf die Tafel legen, zehn Einer bündeln, einen Zehner in Einer tauschen
+(Zahlen bis 100, Plus und Minus über den Zehner). Rechnung in `js/engine/stellen.js`, Rätsel in
+`js/engine/stellen-puzzles.js`, in `tools/check.js` geprüft. Gezeichnet wird nur bei Änderungen (spart Strom).
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
