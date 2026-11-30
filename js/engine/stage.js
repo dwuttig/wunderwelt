@@ -218,6 +218,10 @@
 
     tick(now) {
       requestAnimationFrame((t) => this.tick(t));
+      /* Verdeckter Tab: nichts zeichnen. Werkbänke (leere 3D-Szene, nur ruhiger
+         Hintergrund) mit 30 statt 60 Bildern pro Sekunde, das halbiert die Grafikarbeit. */
+      if (document.hidden) { this.last = now; return; }
+      if (!this.nodes.length && !this.inset.length && now - this.last < 30) return;
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
       this.time += dt;
@@ -226,7 +230,7 @@
 
       const cssW = window.innerWidth, cssH = window.innerHeight;
       if (!cssW || !cssH) return;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.6);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.25);
       const width = Math.round(cssW * ratio), height = Math.round(cssH * ratio);
 
       const ease = 1 - Math.exp(-dt * 3.5);
@@ -261,7 +265,7 @@
           camera: camera([0, 0, 1.3 / Math.tan(FOV / 2)], [0, 0, 0], w, h),
         });
       }
-      this.renderer.render(layers, { width, height, background: true, time: this.time, theme: WW.themes[this.theme].index });
+      this.renderer.render(layers, { width, height, background: true, bloom: this.nodes.length > 0 || this.inset.length > 0, time: this.time, theme: WW.themes[this.theme].index });
       this.placeLabels(main, front, cssW, cssH, rect);
     }
 

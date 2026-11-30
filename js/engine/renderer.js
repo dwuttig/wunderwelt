@@ -605,7 +605,7 @@
     }
 
     /* layers: [{nodes, camera}], von hinten nach vorne. */
-    render(layers, { width, height, background, time, theme = 0 }) {
+    render(layers, { width, height, background, time, theme = 0, bloom = true }) {
       const gl = this.gl;
       this.resize(width, height);
       const t = this.targets;
@@ -654,11 +654,13 @@
           this.pass(blur, a, { uTex: b }, (u) => gl.uniform2f(u.uDir, 0, 1 / a.h));
         }
       };
-      this.pass(bright, t.a1, { uTex: t.scene }, (u) => { gl.uniform2f(u.uTexel, 1 / width, 1 / height); gl.uniform1f(u.uThreshold, GLOW.threshold); });
-      blurPair(t.a1, t.a2);
-      this.pass(blur, t.b1, { uTex: t.a1 }, (u) => gl.uniform2f(u.uDir, 0, 0));
-      blurPair(t.b1, t.b2);
-      this.pass(final, null, { uScene: t.scene, uGlowA: t.a1, uGlowB: t.b1 }, (u) => { gl.uniform1f(u.uOpaque, background ? 1 : 0); gl.uniform1f(u.uBloom, GLOW.bloom); });
+      if (bloom) {
+        this.pass(bright, t.a1, { uTex: t.scene }, (u) => { gl.uniform2f(u.uTexel, 1 / width, 1 / height); gl.uniform1f(u.uThreshold, GLOW.threshold); });
+        blurPair(t.a1, t.a2);
+        this.pass(blur, t.b1, { uTex: t.a1 }, (u) => gl.uniform2f(u.uDir, 0, 0));
+        blurPair(t.b1, t.b2);
+      }
+      this.pass(final, null, { uScene: t.scene, uGlowA: t.a1, uGlowB: t.b1 }, (u) => { gl.uniform1f(u.uOpaque, background ? 1 : 0); gl.uniform1f(u.uBloom, bloom ? GLOW.bloom : 0); });
     }
   }
 

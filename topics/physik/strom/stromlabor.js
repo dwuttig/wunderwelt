@@ -488,7 +488,7 @@
     function resize() {
       const r = canvas.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return false;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.round(r.width * ratio), hh = Math.round(r.height * ratio);
       const key = Math.round(r.width) + 'x' + Math.round(window.innerHeight);
       if (fitted !== key && started) { fitted = key; fitBar(); }
@@ -516,6 +516,8 @@
     function frame(now) {
       if (!canvas.isConnected) return;
       requestAnimationFrame(frame);
+      /* Energie sparen: höchstens 30 Bilder pro Sekunde (beim Ziehen volle Rate) */
+      if (!drag && now - last < 30) return;
       time += Math.min(0.1, (now - last) / 1000);
       last = now;
       if (!resize()) return;
