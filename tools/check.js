@@ -737,6 +737,34 @@ if (WW.sound && WW.sound.LEVELS) {
   }
 }
 
+/* Knobelreihe (Tüftler-Raum): Musterlösung löst, Anfang und Fehlversuche nicht */
+if (WW.knobel) {
+  const K = WW.knobel, expect = (name, ok) => { if (!ok) problems.push('Knobelreihe: ' + name); };
+  expect('mindestens 8 Stufen', K.LEVELS.length >= 8);
+  expect('Stufen-IDs sind einmalig', new Set(K.LEVELS.map((l) => l.id)).size === K.LEVELS.length);
+  expect('Stufen verbinden mehrere Bereiche', K.LEVELS.every((l) => l.labs && l.labs.length >= 2));
+  for (const def of K.LEVELS) {
+    const n = def.id;
+    expect(n + ': Pflichtfelder', def.title && def.task && def.hint && def.win && def.picture && def.tiles.length >= 3 && def.tiles.length <= 6);
+    expect(n + ': Texte ohne Rest', [def.title, def.task, def.hint, def.win, ...def.tiles.map((t) => t.label + (t.no || ''))].every((t) => !/undefined|\[object/.test(t)));
+    const run = (taps) => { const st = K.fresh(); taps.forEach((i) => K.tap(def, st, i)); return K.judge(def, st); };
+    expect(n + ': Anfang löst es nicht', !run([]).done);
+    expect(n + ': Musterlösung löst es', run(K.solution(def)).done === true);
+    if (def.kind === 'reihe') {
+      expect(n + ': Positionen 1…n', def.tiles.map((t) => t.pos).sort().join() === def.tiles.map((t, i) => i + 1).join());
+      const sol = K.solution(def);
+      expect(n + ': falsche Reihenfolge löst es nicht', !run([sol[1], sol[0], ...sol.slice(2)]).done);
+    } else {
+      const ok = def.tiles.filter((t) => t.ok).length;
+      expect(n + ': ' + (def.kind === 'wahl' ? 'genau eine' : 'mindestens zwei') + ' richtige Karten', def.kind === 'wahl' ? ok === 1 : ok >= 2);
+      def.tiles.forEach((t, i) => { if (!t.ok) {
+        expect(n + ': falsche Karte ' + i + ' hat Erklärung', !!t.no);
+        expect(n + ': falsche Karte ' + i + ' löst es nicht', !run([...K.solution(def), i]).done && run([i]).status === t.no);
+      } });
+    }
+  }
+}
+
 /* Vorlesen: Zu jedem Satz muss es eine aktuelle Aufnahme geben (python3 tools/vorlesen.py) */
 if (!only.length) {
   try {

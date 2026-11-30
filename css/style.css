@@ -377,3 +377,21 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .voicepop .speeds button.on { background: color-mix(in srgb, var(--amber) 22%, transparent); border-color: var(--amber); }
 .voicepop .note { font-size: 13px; opacity: 0.8; }
 .labbar .voicepop { left: auto; right: 0; width: 320px; }
+
+/* ---------- Tüftler-Raum: Knobelreihe (Karten statt Werkbank) ---------- */
+.lab.knobel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "crumbs" "bench" "bar"; }
+.knobel-bench { overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; }
+.knobel-bench > :first-child { margin-top: auto; }
+.knobel-bench > :last-child { margin-bottom: auto; }
+.knobel-labs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.knobel-labs .chip { padding: 4px 12px; border-radius: 99px; border: 1px solid var(--amber); font-size: 14px; font-weight: 650; color: var(--amber); }
+.knobel-picture { font-size: clamp(40px, 9vh, 96px); line-height: 1; filter: drop-shadow(0 0 calc(14px * var(--glow)) var(--amber)); }
+.knobel-intro { max-width: 36em; text-align: center; font-size: 17px; }
+.knobel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; width: min(100%, 860px); }
+.knobel-tile { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px; text-align: left; font-size: 16px; line-height: 1.25; border-radius: 16px; }
+.knobel-tile .ico { font-size: 30px; flex: none; }
+.knobel-tile .num { position: absolute; top: 4px; right: 8px; font-style: normal; font-weight: 700; color: var(--amber); }
+.knobel-tile.on { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 22%, transparent); }
+.knobel-tile.bad { border-color: #ff7d7d; background: rgba(255, 90, 90, 0.2); }
+.knobel-tile.good { border-color: #7dffa0; background: rgba(125, 255, 160, 0.18); }
+.knobel-tile:disabled { opacity: 1; cursor: default; }
