@@ -64,7 +64,8 @@
       h('header', {}, h('h1', {}, title), h('p', {}, subtitle)),
       hero,
       cards.length ? h('div', { class: 'cards' }, ...cards)
-        : h('p', { class: 'empty glass' }, empty)));
+        : h('p', { class: 'empty glass' }, empty),
+      !trail && h('footer', { class: 'privacy' }, '🔒 ' + WW.privacy + ' ', speech && h('button', { class: 'ghost', 'aria-label': 'Hinweis vorlesen', onclick: (e) => speak([WW.privacy], e.currentTarget) }, '🔊')));
     stage.pane = stage.caption = stage.onCalc = null;
     stage.show(art, view);
     stage.attach(hero);
