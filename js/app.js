@@ -70,7 +70,7 @@
       hero,
       cards.length ? h('div', { class: 'cards' }, ...cards)
         : h('p', { class: 'empty glass' }, empty),
-      !trail && h('footer', { class: 'privacy' }, '🔒 ' + WW.privacy + ' ', speech && h('button', { class: 'ghost', 'aria-label': 'Hinweis vorlesen', onclick: (e) => speak([WW.privacy], e.currentTarget) }, '🔊')));
+      !trail && h('footer', { class: 'privacy' }, '🔒 ' + WW.privacy + ' ', speech && h('button', { class: 'ghost', 'aria-label': 'Hinweis vorlesen', onclick: (e) => speak([WW.privacy], e.currentTarget) }, '🔊'))));
     use2D(false);
     stage.pane = stage.caption = stage.onCalc = null;
     stage.show(art, view);
