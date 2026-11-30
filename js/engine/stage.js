@@ -230,7 +230,7 @@
 
       const cssW = window.innerWidth, cssH = window.innerHeight;
       if (!cssW || !cssH) return;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.6);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.25);
       const width = Math.round(cssW * ratio), height = Math.round(cssH * ratio);
 
       const ease = 1 - Math.exp(-dt * 3.5);
@@ -265,7 +265,7 @@
           camera: camera([0, 0, 1.3 / Math.tan(FOV / 2)], [0, 0, 0], w, h),
         });
       }
-      this.renderer.render(layers, { width, height, background: true, time: this.time, theme: WW.themes[this.theme].index });
+      this.renderer.render(layers, { width, height, background: true, bloom: this.nodes.length > 0 || this.inset.length > 0, time: this.time, theme: WW.themes[this.theme].index });
       this.placeLabels(main, front, cssW, cssH, rect);
     }
 
