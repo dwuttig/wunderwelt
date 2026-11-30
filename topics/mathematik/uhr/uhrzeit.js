@@ -42,10 +42,7 @@
   const matHour = () => once('ma-clock-mhour', () => solid('#f2705a', '#ffc8b0', { emissive: 0.22 }));
   const matMinute = () => once('ma-clock-mminute', () => solid('#56c4ee', '#dcf6ff', { emissive: 0.22 }));
   const matTick = () => once('ma-clock-mtick', () => mat({ color: '#a8b4b8', flat: true }));
-  const matTickOn = () => once('ma-clock-mtickon', () => mat({ color: '#ffbe4a', flat: true, emissive: 0.15 }));
   const matGold = () => once('ma-clock-mgold', () => solid('#d89a50', '#ffe4b4', { emissive: 0.12 }));
-  const matTeal = () => once('ma-clock-mteal', () => mat({ color: '#2c7478', noise: 0.08, spec: 0, emissive: 0.08 }));
-  const matRed = () => once('ma-clock-mred', () => mat({ color: '#8c4a3a', noise: 0.08, spec: 0, emissive: 0.08 }));
 
   /* Uhr ohne Zahlen. set(minuten) stellt beide Zeiger. */
   function clock(scene, c = [0, 0]) {
@@ -77,29 +74,78 @@
   const outer = (scene, values, c = [0, 0]) => values.map((v, i) =>
     number(scene, v, polar((i + 1) * Math.PI / 6, R * 1.22, c), 'cold'));
 
-  /* Gefärbter Teil des Zifferblatts, minutenweise. show(von, bis) */
-  function wedges(face) {
-    const list = Array.from({ length: 60 }, (_, i) => {
-      const n = face.root.add(node({ geo: wedgeGeo(), mat: matTeal(), pos: [0, 0, 0.005], rot: [0, 0, -i * STEP], scale: R * 0.82 }));
-      n.visible = false;
-      return n;
-    });
-    return (from, to, material = matTeal()) => {
-      for (let i = Math.round(from); i < 60; i++) {
-        if (i + 1 > to + 0.01) break;
-        list[i].visible = true;
-        list[i].mat = material;
+  /* ---------- 2D-Uhr (Canvas) ---------- */
+  const TEAL = '#2f8a8e', RED = '#b8604e';
+  const F2 = () => WW.flat;
+
+  /* Uhr ohne Zahlen. set(minuten) stellt beide Zeiger. */
+  function fclock(scene, c = [0, 0]) {
+    const F = F2();
+    const root = scene.add(F.group({ pos: [c[0], c[1], 0] }));
+    const st = { faceColor: '#17304a', wedges: [], cutAngles: [], tickDone: -1 };
+    root.add(F.path((ctx) => {
+      ctx.shadowColor = '#d89a50'; ctx.shadowBlur = ctx.k * 0.12;
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.fillStyle = st.faceColor; ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#d89a50'; ctx.lineWidth = 0.09; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,228,180,0.35)'; ctx.lineWidth = 0.02;
+      ctx.beginPath(); ctx.arc(0, 0, R - 0.06, 0, Math.PI * 2); ctx.stroke();
+    }, { order: 0 }));
+    /* gefärbte Teile des Zifferblatts, minutenweise */
+    root.add(F.path((ctx) => {
+      st.wedges.forEach(({ from, to, color }) => {
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        for (let i = from; i <= to; i++) ctx.lineTo(Math.sin(i * STEP) * R * 0.82, Math.cos(i * STEP) * R * 0.82);
+        ctx.closePath(); ctx.fillStyle = color; ctx.globalAlpha = 0.85 * (ctx.alpha0 || 1); ctx.fill();
+      });
+    }, { order: 1 }));
+    root.add(F.path((ctx) => {
+      ctx.strokeStyle = '#e8b868'; ctx.lineWidth = 0.03; ctx.lineCap = 'round';
+      st.cutAngles.forEach((a) => {
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(a) * R * 0.82, Math.cos(a) * R * 0.82); ctx.stroke();
+      });
+    }, { order: 2 }));
+    root.add(F.path((ctx) => {
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 60; i++) {
+        const big = i % 5 === 0;
+        const r = R * (big ? 0.885 : 0.905), len = big ? 0.15 : 0.085;
+        const sx = Math.sin(i * STEP), sy = Math.cos(i * STEP);
+        const on = (i || 60) <= st.tickDone;
+        ctx.strokeStyle = on ? '#ffbe4a' : '#a8b4b8';
+        ctx.lineWidth = big ? 0.05 : 0.025;
+        ctx.beginPath(); ctx.moveTo(sx * (r - len / 2), sy * (r - len / 2)); ctx.lineTo(sx * (r + len / 2), sy * (r + len / 2)); ctx.stroke();
       }
+    }, { order: 3 }));
+    const hand = (length, width, color, order) => root.add(F.path((ctx) => {
+      const o = [[-width, -0.24], [width, -0.24], [width * 0.75, length - width * 2.6], [0, length], [-width * 0.75, length - width * 2.6]];
+      ctx.shadowColor = color; ctx.shadowBlur = ctx.k * 0.1;
+      ctx.beginPath(); o.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+      ctx.fillStyle = color; ctx.fill();
+    }, { order }));
+    const hour = hand(R * 0.52, 0.09, '#f2705a', 4);
+    const minute = hand(R * 0.86, 0.055, '#56c4ee', 5);
+    root.add(F.disc({ r: 0.11, color: '#d89a50', glow: 0, order: 6 }));
+    const set = (minutes) => {
+      minute.rot = (minutes % 60) * STEP;
+      hour.rot = ((minutes / 720) % 1) * Math.PI * 2;
+    };
+    set(0);
+    return { root, st, hour, minute, set, c };
+  }
+
+  /* Gefärbter Teil des Zifferblatts, minutenweise. show(von, bis, farbe) */
+  function wedges(face) {
+    return (from, to, color = TEAL) => {
+      const a = Math.round(from), b = Math.min(60, Math.floor(to + 0.01));
+      if (b > a) face.st.wedges.push({ from: a, to: b, color });
     };
   }
-  const hideWedges = (face) => face.root.children.forEach((n) => { if (n.geo === wedgeGeo()) n.visible = false; });
+  const hideWedges = (face) => { face.st.wedges.length = 0; };
 
   /* Linien, die das Zifferblatt in Teile schneiden */
-  function cuts(face, angles) {
-    angles.forEach((a) => face.root.add(node({
-      geo: tickGeo(), mat: matGold(), pos: polar(a, R * 0.41, [0, 0], 0.025), rot: [0, 0, -a], scale: [0.028, R * 0.82, 0.02],
-    })));
-  }
+  const cuts = (face, angles) => { face.st.cutAngles = angles; };
 
   /* Zeit, die stückweise weiterläuft: [[t0, t1, ziel], ...] */
   const run = (t, start, parts) => parts.reduce((m, [t0, t1, to]) => mix(m, to, smooth(t0, t1, t)), start);
@@ -110,13 +156,13 @@
 
   /* Weicher Schein hinter einer Zahl */
   function spot(scene, color = '#ffb050') {
-    const g = scene.add(cloud(1));
-    return (p, a = 0.6) => g.set(0, p, 0.75, color, a);
+    const g = scene.add(F2().cloud(1));
+    return (p, a = 0.6) => g.set(0, p, 1, color, a);
   }
 
   /* ---------- 1. Zifferblatt ---------- */
   function zifferblatt(scene) {
-    const face = clock(scene);
+    const face = fclock(scene);
     const nums = dial(scene);
     const light = spot(scene);
     sparkle(scene, 311);
@@ -133,7 +179,7 @@
   /* ---------- 2. Kurzer Zeiger: volle Stunden ---------- */
   function stunden(scene) {
     const c = [0, -0.25];
-    const face = clock(scene, c);
+    const face = fclock(scene, c);
     dial(scene, c);
     const top = number(scene, '12 Uhr', [0, 1.88, 0], 'big');
     const light = spot(scene, '#ff8a68');
@@ -150,7 +196,7 @@
   /* ---------- 3. Langer Zeiger: Minuten ---------- */
   function minuten(scene) {
     const c = [0, -0.25];
-    const face = clock(scene, c);
+    const face = fclock(scene, c);
     dial(scene, c);
     const show = wedges(face);
     const top = number(scene, '0 Minuten', [0, 1.88, 0], 'big');
@@ -161,7 +207,7 @@
       face.set(m);
       hideWedges(face);
       show(0, done);
-      face.ticks.forEach((tick, i) => { tick.mat = (i || 60) <= done ? matTickOn() : matTick(); });
+      face.st.tickDone = done;
       top.setText(done === 1 ? '1 Minute' : done + ' Minuten');
       scene.calc(reached(t, [0.4, 10.2, 11.2]));
     };
@@ -169,7 +215,7 @@
 
   /* ---------- 4. Fünferschritte ---------- */
   function fuenfer(scene) {
-    const face = clock(scene);
+    const face = fclock(scene);
     dial(scene);
     const ring = outer(scene, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
     const show = wedges(face);
@@ -188,7 +234,7 @@
   /* ---------- 5. bis 7. Viertel nach, halb, Viertel vor ---------- */
   function quarterScene(scene, { start, parts, seed, extra }) {
     const c = [0, -0.25];
-    const face = clock(scene, c);
+    const face = fclock(scene, c);
     dial(scene, c);
     const show = wedges(face);
     cuts(face, [0, Math.PI / 2, Math.PI, Math.PI * 1.5]);
@@ -226,7 +272,7 @@
   const viertelVor = (scene) => quarterScene(scene, {
     start: 210, parts: [[1.2, 5, 225]], seed: 317,
     extra: (face, show, light) => (t) => {
-      show(45, 45 + 15 * clamp((t - 6) / 2.4), matRed());
+      show(45, 45 + 15 * clamp((t - 6) / 2.4), RED);
       light(polar(Math.PI * 2 / 3, R * 0.71, face.c, 0.05), 0.75 * smooth(9, 10, t));
       scene.calc(reached(t, [5.2, 8.4, 9.4, 10.8]));
     },
@@ -234,19 +280,18 @@
 
   /* ---------- 8. 24 Stunden ---------- */
   function tag(scene) {
-    const face = clock(scene);
+    const face = fclock(scene);
     dial(scene);
     const ring = outer(scene, [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
     const round = number(scene, '', [0, -0.62, 0.2]);
     const light = spot(scene, '#ffd060');
     sparkle(scene, 318);
-    const night = rgb('#101f38'), day = rgb('#2a6488');
     return (t) => {
       const m = run(t, 0, [[1, 5.6, 720], [7, 10, 900]]);
       const h = m / 60;
       face.set(m);
       /* hell am Tag, dunkel in der Nacht */
-      face.faceMat.color = V.lerp(night, day, smooth(5, 9, h) * (1 - smooth(18, 21, h)));
+      face.st.faceColor = WW.flat.mix('#101f38', '#2a6488', smooth(5, 9, h) * (1 - smooth(18, 21, h)));
       ring.forEach((l, i) => { l.visible = i < 3 ? h >= 13 + i - 0.03 : t > 10.4 + (i - 3) * 0.1; });
       round.setText(m <= 720.5 ? '1. Runde' : '2. Runde');
       light(polar(Math.PI / 2, R * 1.22, [0, 0], 0.05), 0.75 * smooth(9.8, 10.4, t));
@@ -275,7 +320,7 @@
 
   WW.addLesson({
     section: 'mathematik', topic: 'uhr', id: 'uhrzeit',
-    title: 'Die Uhrzeit lesen', summary: 'Zeiger, Minuten, halb und Viertel',
+    title: 'Die Uhrzeit lesen', flat: true, summary: 'Zeiger, Minuten, halb und Viertel',
     view: { radius: 1.6, pitch: 0 },
     art,
     steps: [

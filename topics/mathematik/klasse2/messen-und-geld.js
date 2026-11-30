@@ -7,18 +7,21 @@
   const { kit } = WW;
   const view = { radius: 2.5, pitch: 0.08 };
 
+  const F = WW.flat;
+  const box = (scene, w, h, color, pos) => scene.add(F.rect({ pos, w, h, color, radius: 0.08, glow: 0.3, shine: 0.25 }));
+
   /* Lineal 0 bis 10 cm mit einem Stift, der 7 cm lang ist */
   function zentimeter(scene) {
     const sp = 0.62;
     const x = numberLine(scene, 0, 10, { y: -0.4, spacing: sp });
-    const pencil = kit.box(scene, [7 * sp, 0.36, 0.2], '#f0b84e', [x(0) + 3.5 * sp, 0.55, 0], 'solid', 0.3);
-    const tip = kit.box(scene, [0.3, 0.3, 0.2], '#d8685c', [x(7) + 0.15, 0.55, 0], 'solid', 0.3);
+    const pencil = scene.add(F.group({ pos: [0, 2.4] }));
+    pencil.add(F.rect({ pos: [x(0) + 3.5 * sp, 0], w: 7 * sp, h: 0.36, color: '#f0b84e', radius: 0.06, glow: 0.3, shine: 0.25 }));
+    pencil.add(F.poly([[x(7), 0.18], [x(7) + 0.34, 0], [x(7), -0.18]], { fill: '#d8685c', glow: 0.2 }));
     const tag = number(scene, '7 cm', [x(3.5), 1.4, 0], 'big');
     sparkle(scene);
     return (t) => {
       const p = smooth(1, 3, t);
-      pencil.pos = [x(0) + 3.5 * sp, 2.4 - 1.85 * p, 0];
-      tip.pos = [x(7) + 0.15, 2.4 - 1.85 * p, 0];
+      pencil.pos = [0, 2.4 - 1.85 * p + 0.0, 0];
       tag.visible = t > 3.4;
       scene.calc(reached(t, [0.3, 3, 4]));
     };
@@ -28,7 +31,7 @@
   function meter(scene) {
     const w = 0.55;
     const bars = Array.from({ length: 10 }, (_, i) => ({
-      b: kit.box(scene, [w - 0.04, 0.32, 0.2], i % 2 ? '#f0766a' : '#ffb04e', [0, 0, 0], 'solid', 0.3),
+      b: box(scene, w - 0.04, 0.32, i % 2 ? '#f0766a' : '#ffb04e', [0, 0, 0]),
       end: [(i - 4.5) * w, 0, 0],
       start: [(i % 5 - 2) * 1.1, 2.2 - Math.floor(i / 5) * 0.5, 0],
       at: 1 + i * 0.4,
@@ -49,8 +52,9 @@
     let sum = 0;
     const items = coins.map(([value, color, r], i) => {
       sum += value;
-      const c = kit.lathe(scene, [[0.001, -0.05], [r, -0.05], [r, 0.05], [0.001, 0.05]], color, [0, 0, 0], 'solid');
-      c.rot = [Math.PI / 2, 0, 0];
+      const c = scene.add(F.group());
+      c.add(F.disc({ r, color, edge: '#b88a30', glow: 0.3 }));
+      c.add(F.ring({ r: r * 0.78, w: 0.03, color: '#fff0c8' }));
       const x = (i - 1.5) * 1.5 - 0.1;
       const tag = number(scene, value + ' ct', [x, -0.95, 0]);
       return { c, x, at: 1 + i * 1.2, sum, tag };
@@ -72,9 +76,7 @@
 
   /* Spiegelbild: Die rechte Hälfte entsteht an der Spiegellinie */
   function spiegel(scene) {
-    const line = scene.add(WW.models.beam('#ffffff', 0.03));
-    line.set([0, -2, 0], [0, 2, 0]);
-    line.children[1].visible = false;
+    scene.add(F.line([0, -2], [0, 2], { color: '#ffffff', w: 0.03, glow: 0.4, dash: [0.12, 0.1] }));
     const pts = [[-0.5, 1.4], [-1.2, 0.7], [-0.6, 0.1], [-1.5, -0.4], [-0.7, -1.0], [-1.1, -1.5], [-0.4, -0.3]];
     const left = pts.map(([x, y], i) => { const b = bead(scene, 'amber', 0.2); b.pos = [x, y, 0]; b.visible = true; b.at = 0.8 + i * 0.3; return b; });
     const right = pts.map(([x, y], i) => { const b = bead(scene, 'coral', 0.2); b.home = [-x, y, 0]; b.at = 4 + i * 0.3; return b; });
@@ -89,13 +91,12 @@
 
   /* Quadrat und Rechteck */
   function vierecke(scene) {
-    const sq = kit.box(scene, [1.5, 1.5, 0.12], '#3f98b0', [-1.9, 0.2, 0], 'solid', 0.12);
-    const re = kit.box(scene, [2.4, 1.3 * 0.9, 0.12], '#e0a048', [1.7, 0.2, 0], 'solid', 0.12);
+    const sq = scene.add(F.rect({ pos: [-1.9, 0.2], w: 1.5, h: 1.5, color: '#3f98b0', radius: 0.06, glow: 0.35, shine: 0.2 }));
+    const re = scene.add(F.rect({ pos: [1.7, 0.2], w: 2.4, h: 1.17, color: '#e0a048', radius: 0.06, glow: 0.35, shine: 0.2 }));
     const a = number(scene, 'Quadrat: 4 gleich lange Seiten', [-1.9, -1.2, 0]);
     const b = number(scene, 'Rechteck: gegenüber gleich lang', [1.7, -1.2, 0]);
     sparkle(scene);
     return (t) => {
-      sq.rot[1] = Math.sin(t * 0.8) * 0.25; re.rot[1] = Math.sin(t * 0.8 + 1) * 0.25;
       const p = smooth(0.4, 1.4, t);
       sq.pos = [-1.9, 0.2 + (1 - p) * 2.5, 0]; re.pos = [1.7, 0.2 + (1 - p) * 2.5, 0];
       a.visible = t > 1.6; b.visible = t > 3.6;
@@ -104,7 +105,7 @@
   }
 
   WW.addLesson({
-    section: 'mathematik', topic: 'klasse2', id: 'messen-und-geld',
+    section: 'mathematik', topic: 'klasse2', id: 'messen-und-geld', flat: true,
     title: 'Messen, Geld und Formen', summary: 'Zentimeter, Euro, Spiegelbilder, Rechteck',
     view: { radius: 1.6 },
     art: sign([[-1, 0], [-0.5, 0], [0, 0], [0.5, 0], [1, 0], [-1, 0.45], [0, 0.45], [1, 0.45]], 'green'),
