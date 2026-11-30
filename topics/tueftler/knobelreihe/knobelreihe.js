@@ -9,7 +9,7 @@
 
   if (WW.speech) {
     WW.speech.known(WW.lab.riddleTexts(K.LEVELS, { win: WIN }), K.MORE, K.STEP, K.AGAIN, INTRO,
-      K.LEVELS.flatMap((l) => [...l.tiles.map((t) => t.label), ...l.tiles.map((t) => t.no).filter(Boolean)]));
+      K.NOTNUM, K.LEVELS.flatMap((l) => l.kind === 'zahl' ? [l.no, l.unit] : [...l.tiles.map((t) => t.label), ...l.tiles.map((t) => t.no).filter(Boolean)]));
   }
 
   function play(root, { h, speak, voice }) {
@@ -24,7 +24,7 @@
 
     const rd = WW.lab.riddles({
       h, id: 'knobelreihe', levels: K.LEVELS, bench, about, win: WIN,
-      samples: K.LEVELS.flatMap((l) => [l.win, ...l.tiles.map((t) => t.no).filter(Boolean), K.MORE, K.STEP, K.AGAIN]),
+      samples: K.LEVELS.flatMap((l) => [l.win, ...(l.tiles || []).map((t) => t.no).filter(Boolean), l.no, K.MORE, K.STEP, K.AGAIN].filter(Boolean)),
       refresh: () => refresh(),
       load: (def) => {
         st = K.fresh();
@@ -32,6 +32,16 @@
         picture.textContent = def.picture;
         intro.hidden = true;
         grid.replaceChildren();
+        buttons = [];
+        if (def.kind === 'zahl') {
+          const input = h('input', { class: 'knobel-num', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 4, 'aria-label': 'Deine Antwort' });
+          const go = () => { if (a() && !a().won && K.submit(def, st, input.value)) { rd.judge(); paint(); } };
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+          grid.append(input, h('span', { class: 'unit' }, def.unit), h('button', { class: 'primary', onclick: go }, K.CHECK));
+          setTimeout(() => { if (input.isConnected) input.focus(); }, 0);
+          paint();
+          return {};
+        }
         buttons = def.tiles.map((t, i) => {
           const b = h('button', { class: 'knobel-tile', onclick: () => press(i) },
             h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'lbl' }, t.label), h('i', { class: 'num' }));
@@ -48,9 +58,12 @@
       },
     });
 
+    const a = () => rd.active;
     function paint() {
       const a = rd.active;
       if (!a) return;
+      if (a.def.kind === 'zahl') { grid.classList.add('zahl'); grid.querySelectorAll('input,button').forEach((e) => { e.disabled = a.won; }); return; }
+      grid.classList.remove('zahl');
       a.def.tiles.forEach((t, i) => {
         const b = buttons[i];
         const on = st.sel.includes(i) || st.seq.includes(i);
@@ -73,7 +86,7 @@
     const read = speak && h('button', { class: 'ghost', onclick: () => {
       if (!rd.active) return speak([INTRO], read);
       const [t, x, s] = rd.speak();
-      speak([t, x, ...(rd.active.won ? [] : rd.active.def.tiles.map((k) => k.label)), s], read);
+      speak([t, x, ...(rd.active.won || !rd.active.def.tiles ? [] : rd.active.def.tiles.map((k) => k.label)), s], read);
     } }, '🔊 Vorlesen');
     const clear = h('button', { class: 'ghost', hidden: true, onclick: () => rd.active && rd.start(rd.active.index) }, '↺ ' + CLEAR);
     const bar = h('section', { class: 'labbar glass', 'aria-live': 'polite' }, rd.el, about,

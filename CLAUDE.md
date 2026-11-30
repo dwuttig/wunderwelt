@@ -245,3 +245,14 @@ in `topics/` liegen. Danach im Browser ansehen:
 `python -m http.server 8765` im Projektordner, dann jeden neuen Schritt in
 breitem und schmalem Fenster ansehen. Zu einem Zeitpunkt springen (Konsole):
 `WW.stage.sceneTime = 6; WW.stage.paused = true`.
+
+## Tüftler-Raum (Rätsel aus mehreren Bereichen)
+
+Bereich `tueftler` › Thema `knobelreihe`. Die **Knobelreihe** (`js/engine/knobel.js`,
+`topics/tueftler/knobelreihe/knobelreihe.js`) nutzt `WW.lab.riddles` mit Karten statt Werkbank:
+`kind` `wahl`, `alle`, `reihe` oder `zahl` (Zahl selbst eintippen). Jede Stufe nennt die
+Bereiche (`labs`); `tools/check.js` löst jede mit `solution()`. Das **Gewächshaus**
+(`js/engine/gewaechshaus.js`, `topics/tueftler/knobelreihe/gewaechshaus.js`) ist die Werkbank
+des Stromlabors (`WW.circuit.play(root, opts, cfg)` mit `cfg.levels`, `kinds`, `decor`) mit
+Pflanze, Lampe und Ventilator (`ventilator` in `js/engine/circuit.js`; Verbraucher im Kreis teilen
+sich den Strom: eine Batterie je Verbraucher für volle Leistung).
