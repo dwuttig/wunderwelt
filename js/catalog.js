@@ -25,6 +25,7 @@
     { id: 'mathematik', theme: 'tafel', title: 'Mathematik', tagline: 'Zahlen und Formen', art: showcase('crystal'), view: { radius: 1.7 } },
     { id: 'astronomie', theme: 'weltraum', title: 'Astronomie', tagline: 'Sterne und Planeten', art: showcase('planet'), view: { radius: 2.35 } },
     { id: 'erdkunde', theme: 'erde', title: 'Erdkunde', tagline: 'Unsere Erde', art: showcase('globe'), view: { radius: 1.75 } },
+    { id: 'tueftler', theme: 'werkstatt', title: 'Tüftler-Raum', tagline: 'Rätsel, die mehrere Bereiche verbinden', art: showcase('atom', { tilt: 0.3 }), view: { radius: 1.8 } },
   ].map((s) => ({ ...s, topics: [] }));
 
   const find = (list, id) => list.find((x) => x.id === id);

@@ -35,6 +35,16 @@
     h('span', {}, item.tagline || item.summary || ''),
     note && h('em', {}, note));
 
+  /* Zählt Entdeckungen (mit Schritten) und Werkbänke (zum Ausprobieren). */
+  const tally = (lessons) => {
+    const play = lessons.filter((l) => l.play).length, n = lessons.length - play;
+    const parts = [];
+    if (n) parts.push(n === 1 ? '1 Entdeckung' : n + ' Entdeckungen');
+    if (play) parts.push(play + ' zum Ausprobieren');
+    return parts.join('\n') || 'Kommt bald';
+  };
+  const lessonsOf = (topics) => topics.flatMap((t) => t.lessons);
+
   const count = (n, one, many) => n === 0 ? 'Kommt bald' : n === 1 ? '1 ' + one : n + ' ' + many;
 
   /* ---------- Seiten ---------- */
@@ -188,14 +198,14 @@
       overview({
         trail: [['Start', '#/'], [section.title]],
         title: section.title, subtitle: section.tagline, art: section.art, view: section.view,
-        cards: section.topics.map((t) => card(`#/${section.id}/${t.id}`, t, count(t.lessons.length, 'Entdeckung', 'Entdeckungen'))),
+        cards: section.topics.map((t) => card(`#/${section.id}/${t.id}`, t, tally(t.lessons))),
         empty: 'Hier gibt es bald etwas zu entdecken!',
       });
     } else {
       overview({
         title: 'Wunderwelt', subtitle: 'Was möchtest du heute entdecken?',
         art: WW.sections[0].art, view: WW.sections[0].view,
-        cards: WW.sections.map((s) => card(`#/${s.id}`, s, count(s.topics.length, 'Thema', 'Themen'), !s.topics.length)),
+        cards: WW.sections.map((s) => card(`#/${s.id}`, s, tally(lessonsOf(s.topics)), !s.topics.length)),
       });
     }
   }

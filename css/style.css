@@ -128,17 +128,17 @@ a { color: inherit; text-decoration: none; }
 
 .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 .card {
-  width: clamp(132px, calc(16.6vw - 30px), 200px); display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 8px 14px 18px; border-radius: var(--round); border: 1px solid var(--edge);
+  width: clamp(172px, calc(16.6vw - 30px), 200px); display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 8px 8px 18px; border-radius: var(--round); border: 1px solid var(--edge);
   background: var(--card);
   transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
 }
 .card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--amber); box-shadow: 0 0 calc(34px * var(--glow)) color-mix(in srgb, var(--amber) calc(38% * var(--glow)), transparent); }
 .card img { width: 130px; height: 130px; transition: transform 0.35s; }
 .card:hover img { transform: scale(1.1) rotate(-3deg); }
-.card strong { font-size: 22px; font-weight: 650; }
-.card span { color: var(--ink-soft); font-size: 15px; line-height: 1.35; }
-.card em { margin-top: 10px; font-style: normal; font-size: 13px; padding: 3px 12px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
+.card strong { font-size: clamp(19px, 1.5vw + 2px, 22px); font-weight: 650; line-height: 1.2; min-height: 2.4em; text-wrap: balance; display: flex; align-items: center; justify-content: center; }
+.card span { color: var(--ink-soft); font-size: 15px; line-height: 1.35; flex: 1; }
+.card em { margin-top: 10px; text-align: center; white-space: pre-line; line-height: 1.3; min-height: 2.6em; box-sizing: content-box; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; padding: 3px 12px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
 .card.soon em { background: rgba(188, 208, 214, 0.12); color: var(--ink-soft); }
 .empty { align-self: center; margin: 0 auto 30px; padding: 22px 34px; text-align: center; max-width: 560px; }
 
@@ -250,7 +250,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .ring { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .ring[hidden] { display: none; }
 .ring-btn {
-  position: absolute; left: 0; top: 0; width: 62px; height: 62px; min-height: 0; padding: 0; border-radius: 50%;
+  position: absolute; left: 0; top: 0; width: 72px; height: 72px; min-height: 0; padding: 0; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   pointer-events: auto; touch-action: manipulation; color: var(--ink);
   background: color-mix(in srgb, var(--night) 84%, transparent); border: 2px solid var(--amber);
@@ -260,7 +260,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .ring-btn:active { filter: brightness(1.3); }
 .ring-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .ring-icon { font-size: 22px; line-height: 1; }
-.ring-text { font-size: 11px; font-weight: 650; line-height: 1.05; max-width: 56px; text-align: center; }
+.ring-text { font-size: 10px; font-weight: 650; line-height: 1.05; max-width: 64px; overflow-wrap: anywhere; hyphens: auto; text-align: center; }
 .ring-btn.on { background: color-mix(in srgb, var(--amber) 40%, var(--night)); }
 .ring-btn.chip { border-color: var(--chip); box-shadow: 0 0 calc(14px * var(--glow)) color-mix(in srgb, var(--chip) calc(55% * var(--glow)), transparent); }
 .ring-btn.chip .ring-icon { width: 20px; height: 20px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 calc(10px * var(--glow)) var(--chip); font-size: 0; }
@@ -379,3 +379,25 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .labbar .voicepop { left: auto; right: 0; width: 320px; }
 
 .privacy { text-align: center; font-size: 15px; color: var(--ink); opacity: 0.85; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); padding-top: 14px; }
+
+/* ---------- Tüftler-Raum: Knobelreihe (Karten statt Werkbank) ---------- */
+.lab.knobel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "crumbs" "bench" "bar"; }
+.knobel-bench { overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; }
+.knobel-bench > :first-child { margin-top: auto; }
+.knobel-bench > :last-child { margin-bottom: auto; }
+.knobel-labs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.knobel-labs .chip { padding: 4px 12px; border-radius: 99px; border: 1px solid var(--amber); font-size: 14px; font-weight: 650; color: var(--amber); }
+.knobel-picture { font-size: clamp(40px, 9vh, 96px); line-height: 1; filter: drop-shadow(0 0 calc(14px * var(--glow)) var(--amber)); }
+.knobel-intro { max-width: 36em; text-align: center; font-size: 17px; }
+.knobel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; width: min(100%, 860px); }
+.knobel-tile { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px; text-align: left; font-size: 16px; line-height: 1.25; border-radius: 16px; }
+.knobel-tile .ico { font-size: 30px; flex: none; }
+.knobel-tile .num { position: absolute; top: 4px; right: 8px; font-style: normal; font-weight: 700; color: var(--amber); }
+.knobel-tile.on { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 22%, transparent); }
+.knobel-tile.bad { border-color: #ff7d7d; background: rgba(255, 90, 90, 0.2); }
+.knobel-tile.good { border-color: #7dffa0; background: rgba(125, 255, 160, 0.18); }
+.knobel-tile:disabled { opacity: 1; cursor: default; }
+.knobel-grid.zahl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.knobel-num { width: 6em; min-height: 56px; font-size: 28px; font-weight: 700; text-align: center; border-radius: 14px; border: 2px solid var(--amber); background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+.knobel-grid .unit { font-size: 20px; font-weight: 650; }
+.riddle .levels { flex-wrap: wrap; }

@@ -105,6 +105,11 @@ die Rotkohl-Farbskala sauer/neutral/Base. Rechnung in `js/engine/mixing.js`
 werden können), in `tools/check.js` geprüft. Nur harmlose Stoffe, mit Hinweis, zu
 Hause nur mit Erwachsenen zu mischen.
 
+Achtes Beispiel: Mathematik › Mathe Klasse 2 › Zahlenwerkstatt (`topics/mathematik/klasse2/zahlenwerkstatt.js`):
+Zehnerstangen und Einerwürfel auf die Tafel legen, zehn Einer bündeln, einen Zehner in Einer tauschen
+(Zahlen bis 100, Plus und Minus über den Zehner). Rechnung in `js/engine/stellen.js`, Rätsel in
+`js/engine/stellen-puzzles.js`, in `tools/check.js` geprüft. Gezeichnet wird nur bei Änderungen (spart Strom).
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
@@ -240,3 +245,14 @@ in `topics/` liegen. Danach im Browser ansehen:
 `python -m http.server 8765` im Projektordner, dann jeden neuen Schritt in
 breitem und schmalem Fenster ansehen. Zu einem Zeitpunkt springen (Konsole):
 `WW.stage.sceneTime = 6; WW.stage.paused = true`.
+
+## Tüftler-Raum (Rätsel aus mehreren Bereichen)
+
+Bereich `tueftler` › Thema `knobelreihe`. Die **Knobelreihe** (`js/engine/knobel.js`,
+`topics/tueftler/knobelreihe/knobelreihe.js`) nutzt `WW.lab.riddles` mit Karten statt Werkbank:
+`kind` `wahl`, `alle`, `reihe` oder `zahl` (Zahl selbst eintippen). Jede Stufe nennt die
+Bereiche (`labs`); `tools/check.js` löst jede mit `solution()`. Das **Gewächshaus**
+(`js/engine/gewaechshaus.js`, `topics/tueftler/knobelreihe/gewaechshaus.js`) ist die Werkbank
+des Stromlabors (`WW.circuit.play(root, opts, cfg)` mit `cfg.levels`, `kinds`, `decor`) mit
+Pflanze, Lampe und Ventilator (`ventilator` in `js/engine/circuit.js`; Verbraucher im Kreis teilen
+sich den Strom: eine Batterie je Verbraucher für volle Leistung).
