@@ -6,7 +6,7 @@
 (function (WW) {
   'use strict';
 
-  const SIZE = 62;  /* Durchmesser eines Knopfs in Punkten (Touch-Ziel) */
+  const SIZE = 72;  /* Durchmesser eines Knopfs in Punkten (Touch-Ziel) */
   const GAP = 10;   /* Abstand zwischen zwei Knöpfen */
   const EDGE = 4;   /* Abstand zum Rand der Werkbank */
 

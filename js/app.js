@@ -41,7 +41,7 @@
     const parts = [];
     if (n) parts.push(n === 1 ? '1 Entdeckung' : n + ' Entdeckungen');
     if (play) parts.push(play + ' zum Ausprobieren');
-    return parts.join(' · ') || 'Kommt bald';
+    return parts.join('\n') || 'Kommt bald';
   };
   const lessonsOf = (topics) => topics.flatMap((t) => t.lessons);
 
