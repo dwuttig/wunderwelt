@@ -381,6 +381,8 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .voicepop .note { font-size: 13px; opacity: 0.8; }
 .labbar .voicepop { left: auto; right: 0; width: 320px; }
 
+.privacy { text-align: center; font-size: 15px; color: var(--ink); opacity: 0.85; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); padding-top: 14px; }
+
 /* ---------- Tüftler-Raum: Knobelreihe (Karten statt Werkbank) ---------- */
 .lab.knobel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "crumbs" "bench" "bar"; }
 .knobel-bench { overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; }
