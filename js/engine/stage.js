@@ -218,6 +218,10 @@
 
     tick(now) {
       requestAnimationFrame((t) => this.tick(t));
+      /* Verdeckter Tab: nichts zeichnen. Werkbänke (leere 3D-Szene, nur ruhiger
+         Hintergrund) mit 30 statt 60 Bildern pro Sekunde, das halbiert die Grafikarbeit. */
+      if (document.hidden) { this.last = now; return; }
+      if (!this.nodes.length && !this.inset.length && now - this.last < 30) return;
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
       this.time += dt;
