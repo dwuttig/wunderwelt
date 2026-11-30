@@ -279,11 +279,40 @@ if (WW.circuit) {
   expect('Ringmenü liegt im Bild', pts.every(([x, y]) => x >= 31 && y >= 31 && x <= 369 && y <= 269));
 }
 
+/* Zahlenwerkstatt: Rechnung (Bündeln, Tauschen, Grenzen) und Rätsel mit Musterlösung */
+if (WW.stellen) {
+  const X = WW.stellen, expect = (name, ok) => { if (!ok) problems.push('Zahlenwerkstatt: ' + name); };
+  const st = (z, e) => ({ z, e });
+  let s = st(0, 9);
+  expect('Wert 10 · z + e', X.value(st(3, 4)) === 34);
+  expect('9 Einer lassen sich nicht bündeln', !X.apply(s, 'bundle') && s.e === 9);
+  X.apply(s, 'e'); X.apply(s, 'bundle');
+  expect('10 Einer werden 1 Zehner', s.z === 1 && s.e === 0);
+  expect('Zehner in 10 Einer tauschen', X.apply(s, 'unbundle') && s.z === 0 && s.e === 10);
+  s = st(10, 0);
+  expect('Mehr als 100 passt nicht', !X.apply(s, 'z') && !X.apply(s, 'e'));
+  s = st(0, 0);
+  expect('Nichts zum Wegnehmen', !X.apply(s, '-z') && !X.apply(s, '-e') && !X.apply(s, 'unbundle'));
+  expect('Sätze für 0 bis 100', X.allSays().length === 101 && X.allSays()[100] === 'Auf der Tafel liegt <b>100</b>.');
+  for (const def of X.LEVELS) {
+    const name = def.id, start = def.start || { z: 0, e: 0 };
+    expect(name + ': leere Tafel / Start löst es nicht', !def.check({ ...start }).done);
+    const t = { ...start }, need = { z: 0, e: 0 };
+    for (const a of def.solve) {
+      expect(name + ': Handlung "' + a + '" geht', X.apply(t, a));
+      if (a === 'z' || a === 'e') need[a]++;
+    }
+    expect(name + ': Musterlösung löst es', def.check(t).done);
+    for (const k of ['z', 'e']) expect(name + ': Lösung nutzt nur erlaubte Teile (' + k + ')', need[k] <= (def.allowed[k] || 0));
+    for (const k of Object.keys(def.allowed)) expect(name + ': allowed kennt ' + k, k === 'z' || k === 'e');
+  }
+}
+
 /* Rätselmodus (js/lab.js): gemeinsame Regeln für alle Labore + der Baustein selbst */
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS], ['Zahlenwerkstatt', WW.stellen && WW.stellen.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);
