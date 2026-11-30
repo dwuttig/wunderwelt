@@ -44,3 +44,7 @@
 
   Object.assign(WW, { sections, addTopic, addLesson, find, showcase });
 })(window.WW);
+
+/* Hinweis auf der Startseite (wird vorgelesen und mit aufgenommen). */
+WW.privacy = 'Hier werden keine Daten gesammelt. Es gibt keine Anmeldung, keine Werbung und nichts, was dich verfolgt. Deine Sterne merkt sich nur dein eigenes Gerät.';
+WW.speech.known(WW.privacy);
