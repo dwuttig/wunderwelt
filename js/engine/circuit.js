@@ -14,6 +14,7 @@
     batterie: { title: 'Batterie', group: 'Strom', source: true },
     lampe: { title: 'Lampe', group: 'Strom', load: true },
     schalter: { title: 'Schalter', group: 'Strom', switch: true },
+    ventilator: { title: 'Ventilator', group: 'Strom', load: true, fan: true },
     spule: { title: 'Elektromagnet', group: 'Strom', load: true, magnet: true },
     klammer: { title: 'Büroklammer', group: 'Zum Testen' },
     gummi: { title: 'Radiergummi', group: 'Zum Testen', blocks: true },

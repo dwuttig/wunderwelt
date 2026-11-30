@@ -766,6 +766,35 @@ if (WW.sound && WW.sound.LEVELS) {
   }
 }
 
+/* Gewächshaus-Rätsel (Tüftler-Raum): Musterlösung löst, leeres Brett und zu wenig Batterien nicht */
+if (WW.garden && WW.circuit) {
+  const C = WW.circuit, G = WW.garden, expect = (name, ok) => { if (!ok) problems.push('Gewächshaus: ' + name); };
+  expect('mindestens 4 Stufen', G.LEVELS.length >= 4);
+  expect('Stufen-IDs sind einmalig', new Set(G.LEVELS.map((l) => l.id)).size === G.LEVELS.length);
+  for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    for (const def of G.LEVELS) {
+      const name = `${def.id} (${W}×${H})`;
+      const judge = (parts, wires) => { const res = C.analyze(parts, wires); return def.check({ parts, res, main: C.main(res) }); };
+      expect(name + ': Pflichtfelder', def.id && def.title && def.task && def.hint && def.win && def.allowed && typeof def.allowed === 'object');
+      const b = def.make(W, H);
+      expect(name + ': leeres Brett löst es nicht', !judge(b.parts.slice(), []).done);
+      const sol = b.solve();
+      expect(name + ': Musterlösung löst es', judge([...b.parts, ...sol.parts], [...b.wires, ...sol.wires]).done === true);
+      expect(name + ': Teile liegen im Bild', [...b.parts, ...sol.parts].every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
+      for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
+    }
+  }
+  /* Zu wenig Strom: Lampe und Ventilator mit nur einer Batterie arbeiten nicht „voll“ */
+  {
+    const def = G.LEVELS.find((l) => l.id === 'beides'), b = def.make(700, 480), [bat, lamp, fan] = b.parts;
+    const wires = [{ a: [bat, 1], b: [lamp, 0] }, { a: [lamp, 1], b: [fan, 0] }, { a: [fan, 1], b: [bat, 0] }];
+    const res = C.analyze(b.parts, wires);
+    expect('eine Batterie reicht für zwei Verbraucher nicht', !def.check({ parts: b.parts, res, main: C.main(res) }).done);
+    const st = G.state(b.parts, res);
+    expect('Pflanze: halbe Stärke bei einer Batterie', st.light === 0.5 && st.wind === 0.5);
+  }
+}
+
 /* Knobelreihe (Tüftler-Raum): Musterlösung löst, Anfang und Fehlversuche nicht */
 if (WW.knobel) {
   const K = WW.knobel, expect = (name, ok) => { if (!ok) problems.push('Knobelreihe: ' + name); };
@@ -774,9 +803,17 @@ if (WW.knobel) {
   expect('Stufen verbinden mehrere Bereiche', K.LEVELS.every((l) => l.labs && l.labs.length >= 2));
   for (const def of K.LEVELS) {
     const n = def.id;
-    expect(n + ': Pflichtfelder', def.title && def.task && def.hint && def.win && def.picture && def.tiles.length >= 3 && def.tiles.length <= 6);
-    expect(n + ': Texte ohne Rest', [def.title, def.task, def.hint, def.win, ...def.tiles.map((t) => t.label + (t.no || ''))].every((t) => !/undefined|\[object/.test(t)));
+    expect(n + ': Pflichtfelder', def.title && def.task && def.hint && def.win && def.picture && (def.kind === 'zahl' ? Number.isInteger(def.answer) && def.unit && def.no : def.tiles.length >= 3 && def.tiles.length <= 6));
+    expect(n + ': Texte ohne Rest', [def.title, def.task, def.hint, def.win, def.no || '', ...(def.tiles || []).map((t) => t.label + (t.no || ''))].every((t) => !/undefined|\[object/.test(t)));
     const run = (taps) => { const st = K.fresh(); taps.forEach((i) => K.tap(def, st, i)); return K.judge(def, st); };
+    if (def.kind === 'zahl') {
+      const typed = (v) => { const st = K.fresh(); K.submit(def, st, v); return K.judge(def, st); };
+      expect(n + ': Anfang löst es nicht', !K.judge(def, K.fresh()).done);
+      expect(n + ': Musterlösung löst es', typed(K.solution(def)).done === true);
+      expect(n + ': falsche Zahl löst es nicht und zeigt den Hinweis', !typed(String(def.answer + 1)).done && typed(String(def.answer + 1)).status === def.no);
+      expect(n + ': Buchstaben lösen es nicht', !typed('abc').done && typed('abc').status === K.NOTNUM);
+      continue;
+    }
     expect(n + ': Anfang löst es nicht', !run([]).done);
     expect(n + ': Musterlösung löst es', run(K.solution(def)).done === true);
     if (def.kind === 'reihe') {

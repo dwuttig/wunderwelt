@@ -27,6 +27,7 @@
     batterie: 'Die <b>Batterie</b> schiebt den Strom an. Sie hat einen <b>Pluspol (+)</b> und einen <b>Minuspol (−)</b>. Ohne Batterie fließt kein Strom.',
     lampe: 'Die <b>Lampe</b> leuchtet, wenn Strom durch sie fließt. Sie braucht einen Weg hin und einen Weg zurück zur Batterie.',
     schalter: 'Der <b>Schalter</b> macht den Weg auf oder zu. Tippe ihn an, dann geht er an oder aus.',
+    ventilator: 'Der <b>Ventilator</b> dreht sich, wenn Strom durch ihn fließt. Er macht <b>Wind</b>. Auch er braucht einen Weg hin und zurück zur Batterie.',
     spule: 'Ein <b>Elektromagnet</b> ist ein Eisennagel mit einer <b>Spule</b> aus Draht darum. Fließt Strom hindurch, wird er zum <b>Magneten</b> mit Nordpol (N) und Südpol (S). Im <b>Magnetlabor</b> kannst du ausprobieren, was er anzieht.',
     klammer: 'Eine <b>Büroklammer</b> besteht aus Metall. Metall ist ein <b>Leiter</b>: Der Strom kommt durch.',
     gummi: 'Gummi ist ein <b>Nichtleiter</b>: Der Strom kommt nicht durch. Darum sind Kabel mit Gummi umhüllt.',
@@ -42,6 +43,7 @@
     gegeneinander: 'Die Batterien schieben <b>gegeneinander</b>. Dreh eine um, dann ziehen sie zusammen.',
     fliesst: 'Der Kreis ist <b>geschlossen</b>: Der Strom fließt!',
     schwach: ' Mehrere Teile teilen sich den Strom, darum leuchtet die Lampe schwächer.',
+    langsam: ' Mehrere Teile teilen sich den Strom, darum dreht sich der Ventilator langsamer.',
     stark: ' Mit mehr Batterien leuchtet die Lampe heller.',
     magnet: ' Der <b>Elektromagnet</b> ist jetzt ein Magnet. Dreh die Batterie um, dann tauschen Nordpol und Südpol die Plätze.',
     kurz: 'Ein Kreis nur aus Kabeln ist ein <b>Kurzschluss</b>. Das ist gefährlich! Bau immer eine Lampe ein.',
@@ -53,7 +55,8 @@
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
   const WIRE = '#b07a48', LIVE = '#ffd27a';
-  const BODY = 38;  /* halbe Länge des Teils, danach folgt der Anschlussdraht */
+  const BODY = 38;
+  let animTime = 0;  /* Zeit für drehende Teile (Ventilator), wird im Bild gesetzt */  /* halbe Länge des Teils, danach folgt der Anschlussdraht */
 
   /* Kabel als Kurve von Punkt a (Richtung da) nach b (Richtung db oder frei) */
   function curve(a, da, b, db) {
@@ -116,6 +119,16 @@
       ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = b ? '#fff6c8' : '#9a8a60'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(-16, 7); ctx.lineTo(-8, -8); ctx.lineTo(0, 7); ctx.lineTo(8, -8); ctx.lineTo(16, 7); ctx.stroke();
+    } else if (p.kind === 'ventilator') {
+      /* Gehäuse mit drei Flügeln; dreht sich mit der Stärke des Stroms */
+      const spin = glow ? animTime * 9 * Math.min(1.5, glow) : 0.4;
+      ctx.fillStyle = 'rgba(200, 236, 255, 0.18)'; ctx.strokeStyle = '#9fb4c6'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 28, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.rotate(spin);
+      ctx.fillStyle = glow ? '#bfe8ff' : '#8aa0b4';
+      for (let i = 0; i < 3; i++) { ctx.rotate(TAU / 3); ctx.beginPath(); ctx.ellipse(0, -13, 6.5, 13, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = '#4a4e5a'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill();
     } else if (p.kind === 'schalter') {
       ctx.fillStyle = '#4a4e5a'; ctx.beginPath(); ctx.roundRect(-30, 3, 60, 15, 5); ctx.fill();
       ctx.fillStyle = '#d8e0e8';
@@ -226,8 +239,9 @@
   }
 
   /* ---------- Die Werkbank ---------- */
-  function play(root, { h, speak, voice }) {
+  function play(root, { h, speak, voice }, cfg = {}) {
     const C = WW.circuit;
+    const LEVELS = cfg.levels || C.LEVELS;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const parts = [], wires = [];
     let selected = null, view = [0, 0, 1, 1], scale = 1, hot = null;
@@ -238,7 +252,7 @@
     const bench = h('div', { class: 'bench glass' }, canvas);
 
     const groups = {};
-    for (const [id, k] of Object.entries(C.KINDS)) (groups[k.group] = groups[k.group] || []).push(id);
+    for (const [id, k] of Object.entries(C.KINDS)) if (!cfg.kinds || cfg.kinds.includes(id)) (groups[k.group] = groups[k.group] || []).push(id);
     const itemEls = {}, sections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
@@ -262,8 +276,8 @@
     const about = h('div', { class: 'about' }, title, text, status);
     /* Rätselmodus (gemeinsamer Baustein js/lab.js, Stufen in js/engine/circuit-puzzles.js) */
     const rd = WW.lab.riddles({
-      h, id: 'stromlabor', levels: C.LEVELS, bench, about,
-      samples: [...Object.values(MESSAGE), MESSAGE.fliesst + MESSAGE.schwach + MESSAGE.magnet, ...C.LEVELS.flatMap((l) => l.texts || [])],
+      h, id: cfg.id || 'stromlabor', levels: LEVELS, bench, about,
+      samples: [...Object.values(MESSAGE), MESSAGE.fliesst + MESSAGE.schwach + MESSAGE.magnet, ...LEVELS.flatMap((l) => l.texts || [])],
       refresh: () => refresh(),
       load: (def) => {
         fitBar();
@@ -317,6 +331,7 @@
         s = MESSAGE.fliesst;
         if (!m.lamps.length) s = MESSAGE.kurz;
         else if (m.lamps.some((p) => p.kind === 'lampe')) s += m.brightness < 1 ? MESSAGE.schwach : m.brightness > 1 ? MESSAGE.stark : '';
+        else if (m.lamps.some((p) => p.kind === 'ventilator')) s += m.brightness < 1 ? MESSAGE.langsam : '';
         if (m.lamps.some((p) => p.kind === 'spule')) s += MESSAGE.magnet;
       }
       return s;
@@ -327,7 +342,7 @@
     }
     function refresh() {
       const kind = selected ? (isWire(selected) ? 'kabel' : selected.kind) : 'leer';
-      const name = NAMES[kind] || C.KINDS[kind].title;
+      const name = kind === 'leer' && cfg.name ? cfg.name : NAMES[kind] || C.KINDS[kind].title;
       if (title.textContent !== name) title.textContent = name;
       if (text.innerHTML !== INFO[kind]) text.innerHTML = INFO[kind];
       clear.hidden = !!selected || !(parts.some((p) => !p.locked) || wires.some((w) => !w.locked));
@@ -359,7 +374,7 @@
       const tall = () => { max = Math.max(max, bar.offsetHeight); };
       if (!rd.active) {
         const longest = Object.values(MESSAGE).sort((a, b) => b.length - a.length).slice(0, 3);
-        for (const k of Object.keys(INFO)) for (const m of longest) { title.textContent = NAMES[k] || C.KINDS[k].title; text.innerHTML = INFO[k]; status.innerHTML = m; tall(); }
+        for (const k of Object.keys(INFO)) for (const m of longest) { title.textContent = k === 'leer' && cfg.name ? cfg.name : NAMES[k] || C.KINDS[k].title; text.innerHTML = INFO[k]; status.innerHTML = m; tall(); }
       }
       rd.measure(tall);
       [title.textContent, text.innerHTML, status.innerHTML] = keep;
@@ -524,9 +539,11 @@
       const moving = drag && drag.mode === 'move' && drag.moved ? drag.obj : null;
       if (dirty) { res = C.analyze(parts.filter((p) => p !== moving), wires); for (const [p, n] of res.poles) p.pole = n; explain(); dirty = false; rd.judge(); }
       ctx.clearRect(0, 0, view[2], view[3]);
+      animTime = time;
       /* Punkteraster */
       ctx.fillStyle = 'rgba(160, 205, 255, 0.16)';
       for (let x = 25; x < view[2]; x += 50) for (let y = 25; y < view[3]; y += 50) ctx.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
+      if (cfg.decor) cfg.decor(ctx, { W: view[2], H: view[3], parts, res, time, calm });
       for (const w of wires) {
         const pts = wirePts(w);
         if (w === selected) { ctx.save(); ctx.strokeStyle = 'rgba(255, 195, 77, 0.9)'; ctx.setLineDash([2, 10]); ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.restore(); }
@@ -570,6 +587,7 @@
     };
   }
 
+  WW.circuit.play = play;
   WW.addLesson({
     section: 'physik',
     topic: 'strom',

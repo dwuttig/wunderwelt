@@ -6,8 +6,9 @@
      kind      'wahl'  eine Karte ist richtig (tile.ok)
                'alle'  alle richtigen Karten antippen (tile.ok), falsche zeigen ihr tile.no
                'reihe' Karten in der richtigen Reihenfolge antippen (tile.pos = 1, 2, 3 …)
+               'zahl'  Die Antwort selbst eintippen (keine Karten): answer (Zahl), unit (Einheit), no (Satz bei falscher Zahl)
      tile      { icon, label, ok?, pos?, no? }  no = Satz, warum die Karte nicht stimmt
-   Zustand st = { sel: [...], seq: [...], bad: null | Nummer }.
+   Zustand st = { sel: [...], seq: [...], bad: null | Nummer, sub: abgegebene Zahl als Text }.
    tap(def, st, i) wechselt eine Karte; judge(def, st) liefert { done, status } für den Rätselbaustein.
    tools/check.js löst jede Stufe mit solution() und prüft falsche Versuche. */
 (function (WW) {
@@ -15,7 +16,10 @@
 
   const MORE = 'Bis jetzt stimmt alles. Es gehört aber noch mehr dazu!';
   const STEP = 'Richtig! Und was kommt dann?';
+  const NOTNUM = 'Schreib bitte nur eine Zahl.';
   const AGAIN = 'Das kommt nicht als Nächstes. Probier es noch einmal!';
+
+  const CHECK = 'Prüfen';
 
   const T = (icon, label, o = {}) => ({ icon, label, ...o });
 
@@ -56,6 +60,13 @@
       ],
     },
     {
+      id: 'magnetreihe', title: 'Viele Magnete', labs: ['Magnet', 'Rechnen'], picture: '🧲', kind: 'zahl', answer: 15, unit: 'Büroklammern',
+      task: 'Ein Magnet hält <b>5 Büroklammern</b>. Wie viele Büroklammern halten <b>3 solche Magnete</b> zusammen?',
+      hint: 'Rechne 5 + 5 + 5. Oder drei mal fünf.',
+      win: '⭐ Geschafft! 5 + 5 + 5 sind 15. Drei Magnete halten 15 Büroklammern.',
+      no: 'Nicht ganz. Jeder der 3 Magnete hält 5 Büroklammern. Rechne noch einmal!',
+    },
+    {
       id: 'oel', title: 'Öl und Wasser', labs: ['Schwimmen', 'Mischen'], picture: '🫙', kind: 'wahl',
       task: 'Du gießt <b>Öl</b> in ein Glas mit <b>Wasser</b> und rührst um. Danach wartest du. Was siehst du?',
       hint: 'Öl und Wasser <b>mischen</b> sich nicht. Und was leichter ist, <b>schwimmt</b> oben.',
@@ -65,6 +76,13 @@
         T('🌊', 'Das Wasser wird gelb, weil sich alles mischt', { no: 'Öl löst sich nicht in Wasser. Die beiden bleiben getrennt.' }),
         T('⬇️', 'Das Öl sinkt auf den Boden', { no: 'Öl ist leichter als Wasser. Darum sinkt es nicht.' }),
       ],
+    },
+    {
+      id: 'boot', title: 'Das Boot', labs: ['Schwimmen', 'Rechnen'], picture: '⛵', kind: 'zahl', answer: 2, unit: 'Steine',
+      task: 'Ein kleines Boot trägt höchstens <b>10 Kilogramm</b>. Ein Stein wiegt <b>4 Kilogramm</b>. Wie viele Steine kannst du <b>höchstens</b> einladen?',
+      hint: 'Zähl in Viererschritten: 4, 8, 12. Was ist noch unter 10?',
+      win: '⭐ Geschafft! Zwei Steine wiegen 8 Kilogramm. Ein dritter wäre zu schwer, das Boot würde sinken.',
+      no: 'Nicht ganz. Zähl in Viererschritten und schau, wann es mehr als 10 Kilogramm sind.',
     },
     {
       id: 'lichtkette', title: 'Vom Strom zur Pflanze', labs: ['Strom', 'Licht', 'Pflanzen'], picture: '🪴', kind: 'reihe',
@@ -89,6 +107,13 @@
         T('💧', 'Wasser', { no: 'Wasser ist neutral. Der Saft bleibt violett.' }),
         T('🧂', 'Salzwasser', { no: 'Salzwasser ist neutral. Der Saft bleibt violett.' }),
       ],
+    },
+    {
+      id: 'bohne', title: 'Die Bohne wächst', labs: ['Pflanzen', 'Rechnen'], picture: '🫘', kind: 'zahl', answer: 12, unit: 'Zentimeter',
+      task: 'Eine Bohnenpflanze wächst jeden Tag <b>3 Zentimeter</b>. Wie hoch ist sie nach <b>4 Tagen</b>?',
+      hint: 'Rechne 3 + 3 + 3 + 3.',
+      win: '⭐ Geschafft! 3 + 3 + 3 + 3 sind 12. Nach 4 Tagen ist die Bohne 12 Zentimeter hoch.',
+      no: 'Nicht ganz. Jeden Tag kommen 3 Zentimeter dazu. Rechne noch einmal!',
     },
     {
       id: 'taucher', title: 'Hören unter Wasser', labs: ['Schall', 'Schwimmen'], picture: '🏊', kind: 'wahl',
@@ -124,6 +149,13 @@
       ],
     },
     {
+      id: 'donner', title: 'Wie weit ist das Gewitter?', labs: ['Licht', 'Schall', 'Rechnen'], picture: '🌩️', kind: 'zahl', answer: 3, unit: 'Kilometer',
+      task: 'Zwischen Blitz und Donner vergehen <b>9 Sekunden</b>. Schall schafft 1 Kilometer in 3 Sekunden. Wie viele <b>Kilometer</b> ist das Gewitter entfernt?',
+      hint: 'Wie oft passen 3 Sekunden in 9 Sekunden?',
+      win: '⭐ Geschafft! In 9 Sekunden passt dreimal 3 Sekunden. Das Gewitter ist etwa 3 Kilometer entfernt.',
+      no: 'Nicht ganz. Für jeden Kilometer braucht der Schall 3 Sekunden. Rechne noch einmal!',
+    },
+    {
       id: 'elektromagnet', title: 'Der starke Elektromagnet', labs: ['Strom', 'Magnet'], picture: '🔩', kind: 'alle',
       task: 'Du wickelst <b>Draht</b> um einen Eisennagel und schließt eine Batterie an. Der Nagel wird zum <b>Elektromagneten</b>. Was macht ihn <b>stärker</b>? Tippe alles an.',
       hint: 'Mehr Windungen und mehr Strom machen das Magnetfeld stärker.',
@@ -134,6 +166,13 @@
         T('✂️', 'Den Draht abwickeln', { no: 'Ohne Windungen ist das Magnetfeld sehr schwach.' }),
         T('🪵', 'Den Eisennagel durch Holz ersetzen', { no: 'Holz verstärkt das Magnetfeld nicht. Eisen schon.' }),
       ],
+    },
+    {
+      id: 'batterien', title: 'Genug Batterien', labs: ['Strom', 'Rechnen'], picture: '🔋', kind: 'zahl', answer: 7, unit: 'Batterien',
+      task: 'Du schaltest <b>5 Lampen</b> und <b>2 Ventilatoren</b> hintereinander in einen Kreis. Jedes Teil braucht <b>eine Batterie</b>, damit es voll arbeitet. Wie viele Batterien brauchst du?',
+      hint: 'Zähl zusammen: 5 + 2.',
+      win: '⭐ Geschafft! 5 + 2 sind 7. Du brauchst 7 Batterien.',
+      no: 'Nicht ganz. Zähl alle Lampen und alle Ventilatoren zusammen.',
     },
     {
       id: 'stab', title: 'Der geknickte Stab', labs: ['Licht', 'Schwimmen'], picture: '🥤', kind: 'wahl',
@@ -171,7 +210,8 @@
     },
   ];
 
-  const fresh = () => ({ sel: [], seq: [], bad: null });
+  const fresh = () => ({ sel: [], seq: [], bad: null, sub: '' });
+  const NUM = (t) => (/^\s*\d+([.,]\d+)?\s*$/.test(t) ? Number(t.replace(',', '.')) : NaN);
 
   /* Eine Karte antippen. Gibt true zurück, wenn sich etwas geändert hat. */
   function tap(def, st, i) {
@@ -187,8 +227,15 @@
     return true;
   }
 
+  /* Zahl abgeben (Stufen mit kind 'zahl') */
+  function submit(def, st, text) { st.sub = String(text).trim(); return st.sub !== ''; }
+
   /* Stand der Stufe: { done, status } */
   function judge(def, st) {
+    if (def.kind === 'zahl') {
+      if (st.sub === '') return { done: false, status: '' };
+      return NUM(st.sub) === def.answer ? { done: true } : { done: false, status: isNaN(NUM(st.sub)) ? NOTNUM : def.no };
+    }
     const tiles = def.tiles;
     if (def.kind === 'reihe') {
       if (st.seq.length === tiles.length) return { done: true };
@@ -203,10 +250,11 @@
 
   /* Musterlösung: Liste der Karten, die der Reihe nach angetippt werden */
   function solution(def) {
+    if (def.kind === 'zahl') return String(def.answer);
     const idx = def.tiles.map((t, i) => i);
     if (def.kind === 'reihe') return idx.sort((a, b) => def.tiles[a].pos - def.tiles[b].pos);
     return idx.filter((i) => def.tiles[i].ok);
   }
 
-  WW.knobel = { LEVELS, MORE, STEP, AGAIN, fresh, tap, judge, solution };
+  WW.knobel = { LEVELS, MORE, STEP, AGAIN, NOTNUM, CHECK, fresh, tap, submit, judge, solution };
 })(window.WW);
