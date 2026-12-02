@@ -52,3 +52,6 @@ Die Regeln für Stil und Aufbau stehen in `CLAUDE.md`.
 | Astronomie | Sonne und Planeten | Das Sonnensystem, Tag und Nacht |
 | Erdkunde | Wasser auf der Erde | Der Wasserkreislauf |
 | Erdkunde | Vulkane | Wie ein Vulkan ausbricht |
+| Erdkunde | Unsere Erde | Warum ist die Erde eine Kugel? |
+| Erdkunde | Unsere Erde | Warum gibt es Jahreszeiten? |
+| Erdkunde | Unsere Erde | Jahreszeiten auf der ganzen Erde |
