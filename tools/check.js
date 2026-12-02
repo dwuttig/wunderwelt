@@ -311,11 +311,40 @@ if (WW.stellen) {
   }
 }
 
+/* Hebellabor: Hebelgesetz, Grenzen und Rätsel mit Musterlösung */
+if (WW.lever) {
+  const L = WW.lever, expect = (name, ok) => { if (!ok) problems.push('Hebellabor: ' + name); };
+  let s = L.newState({ pivot: 0, items: [{ kind: 'w2', pos: -3, locked: true }] });
+  expect('Links schwerer: Drehwirkung 6', L.sides(s).left === 6 && L.torque(s) === -6 && L.angle(s) < 0);
+  expect('Gleiche Gewichte, gleicher Abstand: Gleichgewicht', L.add(s, 'w2', 3) && L.balanced(s) && L.angle(s) === 0);
+  expect('Leichtes Gewicht muss weiter weg (4 kg · 2 = 2 kg · 4)', (() => { const t = L.newState({ items: [{ kind: 'stein', kg: 4, pos: -2, locked: true }] }); L.add(t, 'w2', 4); return L.balanced(t); })());
+  expect('Drehpunkt verschieben ändert die Abstände', (() => { const t = L.newState({ items: [{ kind: 'w1', pos: -5 }, { kind: 'stein', kg: 4, pos: 5 }] }); L.movePivot(t, 1); L.movePivot(t, 1); L.movePivot(t, 1); return L.balanced(t) && t.pivot === 3; })());
+  expect('Gewicht auf dem Drehpunkt dreht nichts', (() => { const t = L.newState({ items: [{ kind: 'w5', pos: 0 }] }); return L.torque(t) === 0; })());
+  s = L.newState(null);
+  for (let i = 0; i < 3; i++) L.add(s, 'w1', 2);
+  expect('Höchstens drei Gewichte übereinander', !L.canAdd(s, 2) && !L.add(s, 'w1', 2));
+  expect('Nicht über das Ende hinaus', !L.canAdd(s, 7) && !L.canAdd(s, -7) && !L.move(s, 0, 0 + 5));
+  expect('Drehpunkt bleibt in den Grenzen', (() => { const t = L.newState(null); t.pivot = L.MAX_PIVOT; return !L.movePivot(t, 1) && L.movePivot(t, -1); })());
+  expect('Feste Teile lassen sich nicht wegnehmen', (() => { const t = L.newState({ items: [{ kind: 'w1', pos: 1, locked: true }] }); return !L.remove(t, 0) && !L.move(t, 0, 1); })());
+  for (const def of L.LEVELS) {
+    const name = def.id;
+    expect(name + ': Start allein löst es nicht', !def.check(L.newState(def.start)).done);
+    const t = L.newState(def.start), need = {};
+    for (const [a, x, y] of def.solve) {
+      if (a === 'add') { expect(name + ': Gewicht ' + x + ' passt auf Rast ' + y, L.add(t, x, y)); need[x] = (need[x] || 0) + 1; }
+      else { expect(name + ': Drehpunkt ' + x + ' erreichbar', Math.abs(x) <= L.MAX_PIVOT && (t.pivot = x) === x); expect(name + ': Drehpunkt ist frei', !!def.pivotFree); }
+    }
+    expect(name + ': Musterlösung löst es', def.check(t).done);
+    for (const k of Object.keys(need)) expect(name + ': Lösung nutzt nur erlaubte Teile (' + k + ')', need[k] <= (def.allowed[k] || 0));
+    for (const k of Object.keys(def.allowed)) expect(name + ': allowed kennt ' + k, L.ORDER.includes(k));
+  }
+}
+
 /* Rätselmodus (js/lab.js): gemeinsame Regeln für alle Labore + der Baustein selbst */
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS], ['Zahlenwerkstatt', WW.stellen && WW.stellen.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS], ['Zahlenwerkstatt', WW.stellen && WW.stellen.LEVELS], ['Hebellabor', WW.lever && WW.lever.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);

@@ -110,6 +110,12 @@ Zehnerstangen und Einerwürfel auf die Tafel legen, zehn Einer bündeln, einen Z
 (Zahlen bis 100, Plus und Minus über den Zehner). Rechnung in `js/engine/stellen.js`, Rätsel in
 `js/engine/stellen-puzzles.js`, in `tools/check.js` geprüft. Gezeichnet wird nur bei Änderungen (spart Strom).
 
+Neuntes Beispiel: Physik › Kräfte › Hebellabor (`topics/physik/kraefte/hebellabor.js`): 2D-Wippe mit Rasten
+−6…+6, Gewichte (1/2/3/5 kg) aus dem Inventar auf die Rasten ziehen, Gewichte und Drehpunkt per Ringmenü
+verschieben (Gewicht · Abstand links = rechts). Rechnung in `js/engine/lever.js`, Rätsel in
+`js/engine/lever-puzzles.js` (Stufe mit `pivotFree` erlaubt den Drehpunkt zu verschieben), in `tools/check.js`
+geprüft. Gezeichnet wird nur, solange die Wippe schwingt.
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
