@@ -195,7 +195,7 @@
     /* ---------- Aktionen im Ringmenü ---------- */
     const massActions = (o) => Object.entries(M.MASSES).map(([id, m]) => ({
       id: 'm-' + id, icon: id === 'leicht' ? '🪶' : id === 'mittel' ? '⚖' : '🏋', label: m.title + ' (Masse)', short: m.title, on: (o.mass || 'mittel') === id,
-      run: () => { o.mass = id; if (o !== pend) { fixPosition(o); o.still = false; } refresh(); },
+      run: () => { o.mass = id; if (o !== pend) { fixPosition(o); o.still = false; } else { o.period = 0; o.lastCross = null; } refresh(); },
     }));
     function actions(o) {
       if (o === sky) {

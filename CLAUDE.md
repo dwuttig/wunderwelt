@@ -13,7 +13,7 @@ muss per Doppelklick (file://) und offline funktionieren. Deshalb klassische
 - `js/app.js` – Seiten und Navigation (`#/bereich/thema/unterthema/schritt`)
 - `topics/<bereich>/<thema>/` – `thema.js` plus eine Datei je Unterthema
 
-Bereichs-IDs: `biologie`, `physik`, `chemie`, `mathematik`, `astronomie`, `erdkunde`.
+Bereichs-IDs: `biologie`, `physik`, `chemie`, `mathematik`, `astronomie`, `erdkunde`, `sachkunde`.
 
 ## Neues Thema hinzufügen
 
@@ -121,6 +121,11 @@ sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
 Ziele und Lampe sind fest (`locked`), die Ziele werden aus einer Musterlösung
 berechnet, damit sie immer erreichbar sind.
+Stufen 6–15 bringen **Hindernisse und neue Teile**: `wand` (Mauer, verschluckt Licht, `len`),
+`strahlteiler` (halb durchlässiger Spiegel), `filter-rot/gruen/blau` (Farbfilter). Eine Stufe liefert in
+`make` zusätzlich `walls` (feste Mauern, Helfer `wall(x, y, len, angle)`) und `targets` mit festem Ort
+(`{ want, x, y, angle, len, need? }`; `need` = so viele Strahlen müssen das Ziel treffen).
+Ziele aus `wants` werden wie bisher aus der Musterlösung berechnet.
 
 ## Rätselmodus (für alle Labore)
 
@@ -250,6 +255,15 @@ sondern ein Schlussbild, das etwas erklärt. In Gruppen (`F.group`) ist die Dreh
 Top-Level-Knoten entgegengesetzt. Kacheln (`art`, `thumb`) bleiben 3D. `tools/check.js` zeichnet 2D-Szenen
 20 s lang mit einem Prüf-Zeichenstift. Die Bausteine in `WW.models.math` zeichnen bei `scene.flat` automatisch 2D.
 Bleiben 3D: Planeten, Tag und Nacht, Mondphasen, Formen und Körper, Viren, Bakterien, Herz, Verdauung (Drehen/Raum wichtig).
+
+## Sachkunde (Klasse 2–3, Lehrplan Sachunterricht Sachsen)
+
+`topics/sachkunde/`: vier Themen nach den Lernbereichen (Körper, Pflanzen und Tiere, Natur erforschen,
+Schulweg und Heimat). Einfache Bilderfolgen mit `WW.sach.pic([...])` (steht in `thema.js`: Emoji, Kästen,
+Pfeile, Wellen, Füllröhren; Beschreibung im Kopf). `natur-erforschen.js` legt schon vorhandene Entdeckungen
+anderer Bereiche (Wasser, Luft, Licht, Schall, Pflanzen …) nur als Verweis (`alias`) unter Sachkunde ab.
+Noch offen: Zusammen leben und lernen, Kartoffel und Stärke, Wiese als Lebensgemeinschaft, Sinne-Experimente,
+Landkreis-Karte, früher und heute.
 
 ## Texte
 

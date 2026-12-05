@@ -18,6 +18,8 @@
     spule: { title: 'Elektromagnet', group: 'Strom', load: true, magnet: true },
     klammer: { title: 'Büroklammer', group: 'Zum Testen' },
     gummi: { title: 'Radiergummi', group: 'Zum Testen', blocks: true },
+    muenze: { title: 'Münze', group: 'Zum Testen' },
+    holz: { title: 'Holzstück', group: 'Zum Testen', blocks: true },
   };
 
   /* Richtung, in die Anschluss i zeigt */

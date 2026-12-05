@@ -25,6 +25,11 @@
     { id: 'mathematik', theme: 'tafel', title: 'Mathematik', tagline: 'Zahlen und Formen', art: showcase('crystal'), view: { radius: 1.7 } },
     { id: 'astronomie', theme: 'weltraum', title: 'Astronomie', tagline: 'Sterne und Planeten', art: showcase('planet'), view: { radius: 2.35 } },
     { id: 'erdkunde', theme: 'erde', title: 'Erdkunde', tagline: 'Unsere Erde', art: showcase('globe'), view: { radius: 1.75 } },
+    { id: 'sachkunde', theme: 'garten', title: 'Sachkunde', tagline: 'Natur, Körper und Heimat', art: (scene) => {
+      const f = scene.add(models.flower({ pos: [0, -0.4, 0], scale: 1.1, rot: [0.5, 0, 0] }));
+      scene.add(bubbles({ count: 28, inner: 2.2, outer: 4.5, size: 0.22, color: '#eaffc8', seed: 141 }));
+      return (t) => { f.rot[1] = t * 0.18; };
+    }, view: { radius: 1.8 } },
     { id: 'tueftler', theme: 'werkstatt', title: 'Tüftler-Raum', tagline: 'Rätsel, die mehrere Bereiche verbinden', art: showcase('atom', { tilt: 0.3 }), view: { radius: 1.8 } },
   ].map((s) => ({ ...s, topics: [] }));
 

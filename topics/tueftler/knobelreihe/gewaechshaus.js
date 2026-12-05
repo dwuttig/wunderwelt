@@ -62,7 +62,7 @@
   }
 
   function playGarden(root, opts) {
-    return WW.circuit.play(root, opts, { id: 'gewaechshaus', name: NAME, levels: G.LEVELS, kinds: ['batterie', 'lampe', 'ventilator', 'schalter'], decor: plant });
+    return WW.circuit.play(root, opts, { id: 'gewaechshaus', name: NAME, levels: G.LEVELS, kinds: ['batterie', 'lampe', 'ventilator', 'schalter', 'klammer', 'gummi'], decor: plant });
   }
 
   WW.addLesson({
