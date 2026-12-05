@@ -114,12 +114,23 @@
     ghost.append(picture);
     const size = parseFloat(picture.style.width) || 64;
     let moved = false;
+    /* Handy: Ist die Liste länger als sichtbar, scrollt ein überwiegend senkrechtes Wischen die Liste
+       (touch-action: none am Teil, sonst bräche der Browser jedes schräge Ziehen ab). */
+    const list = button.closest('.inventory');
+    const canScroll = e.pointerType === 'touch' && list && list.scrollHeight > list.clientHeight + 1;
+    let scrolling = false;
+    const from = list ? list.scrollTop : 0;
     const over = (ev) => {
       const r = target.getBoundingClientRect();
       return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
     };
     const move = (ev) => {
-      if (!moved && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 6) { moved = true; root.append(ghost); }
+      const dx = ev.clientX - start[0], dy = ev.clientY - start[1];
+      if (scrolling) { list.scrollTop = from - dy; return; }
+      if (!moved && Math.hypot(dx, dy) > 6) {
+        if (canScroll && Math.abs(dy) > 1.7 * Math.abs(dx)) { scrolling = true; list.scrollTop = from - dy; return; }
+        moved = true; root.append(ghost);
+      }
       ghost.style.transform = `translate(${ev.clientX - size / 2}px, ${ev.clientY - size / 2}px)`;
       target.classList.toggle('target', moved && over(ev));
     };
@@ -129,7 +140,7 @@
       button.removeEventListener('pointercancel', up);
       ghost.remove();
       target.classList.remove('target');
-      if (ev.type === 'pointercancel') return;
+      if (ev.type === 'pointercancel' || scrolling) return;
       if (!moved) drop(null);
       else if (over(ev)) drop([ev.clientX, ev.clientY]);
     };
