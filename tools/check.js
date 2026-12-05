@@ -237,6 +237,18 @@ if (WW.mixing && WW.mixing.LEVELS) {
   expect('Rotkohlsaft ohne Natron ist nicht blau', !fill(L.blau, [0, 'kohl'], [0, 'essig']).done);
   expect('zu viel Natron ist nicht neutral', !fill(L.neutral, [0, 'natron'], [0, 'natron'], [0, 'natron']).done);
   expect('zu wenig Natron ist nicht neutral (mit Hinweis)', (() => { const r = fill(L.neutral, [0, 'natron']); return !r.done && !!r.note; })());
+  expect('Mischlabor: 15 Stufen', X.LEVELS.length >= 15);
+  expect('zu rotes Orange zählt nicht', !fill(L.orange, [0, 'saft'], [0, 'saft'], [0, 'zitrone']).done && !fill(L.orange, [0, 'saft'], [0, 'zitrone']).done);
+  expect('Saft ohne Natron sprudelt nicht', !fill(L.saftsprudel, [0, 'saft'], [0, 'wasser']).done);
+  expect('Salz in 2 Wasser ohne Bodensatz ist nicht satt (mit Hinweis)', (() => { const r = fill(L.sattsalz, [0, 'wasser'], [0, 'wasser'], [0, 'salz']); return !r.done && !!r.note; })());
+  expect('Natron mit zu wenig Wasser löst sich nicht ganz', (() => { const r = fill(L.natronwasser, [0, 'wasser'], [0, 'wasser'], [0, 'natron'], [0, 'natron']); return !r.done && !!r.note; })());
+  expect('Salzwasser mit Essig ist nicht neutral', !fill(L.salzwasser, [0, 'kohl'], [0, 'essig'], [0, 'salz']).done);
+  expect('Ölsprudel umgerührt gilt nicht', (() => { const gs = glasses(L.oelsprudel); for (const id of ['essig', 'oel', 'natron']) X.add(gs[0], id); gs[0].stir = 3; return !L.oelsprudel.check(gs).done; })());
+  expect('Ölsprudel ohne Öl gilt nicht', !fill(L.oelsprudel, [0, 'essig'], [0, 'natron']).done);
+  expect('drei Farben: nur ein Glas reicht nicht', !fill(L.ampel, [0, 'kohl'], [0, 'essig']).done && !fill(L.ampel, [0, 'kohl'], [1, 'kohl'], [2, 'kohl'], [2, 'natron']).done);
+  expect('Essig statt Zitrone ist nicht röter', !fill(L.roeter, [1, 'kohl'], [1, 'wasser'], [1, 'essig']).done);
+  expect('Base mit zu wenig Säure ist nicht neutral (mit Hinweis)', (() => { const r = fill(L.umgekehrt, [0, 'essig']); return !r.done && !!r.note; })());
+  expect('Base mit zu viel Säure ist nicht neutral', !fill(L.umgekehrt, [0, 'essig'], [0, 'zitrone'], [0, 'essig']).done);
 }
 
 /* Stromlabor: Wann fließt Strom? */
@@ -392,12 +404,15 @@ if (WW.circuit && WW.circuit.LEVELS) {
       s.parts.push(...sol.parts); s.wires.push(...sol.wires);
       expect(name + ': Musterlösung löst es', judge(s).done);
       expect(name + ': Teile liegen im Bild', s.parts.every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
+      expect(name + ': feste Teile liegen im Bild', st.b.parts.every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
+      for (const t of def.texts || []) expect(name + ': Hinweistext ohne Rest', !/undefined|\[object/.test(t));
       for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
     }
   }
   /* Falsche Wege */
   {
-    const [, , lv3, lv4] = [0, 0, C.LEVELS[2], C.LEVELS[3]];
+    const lvl = (id) => C.LEVELS.find((l) => l.id === id), [lv3, lv4] = [lvl('leiter'), lvl('hell')];
+    expect('mindestens 15 Stufen', C.LEVELS.length >= 15);
     const gummi = (() => {
       const b = lv3.make(700, 480), [bat, lamp] = b.parts, g = { kind: 'gummi', x: 350, y: 130, rot: 0 };
       const parts = [...b.parts, g], wires = [...b.wires, { a: [lamp, 1], b: [g, 1] }, { a: [g, 0], b: [bat, 0] }];
@@ -413,13 +428,31 @@ if (WW.circuit && WW.circuit.LEVELS) {
     })();
     expect('Batterien gegeneinander lösen „Heller leuchten“ nicht', !gegen.done);
     const direkt = (() => {
-      const lv = C.LEVELS[1], b = lv.make(700, 480), [bat, sw, lamp] = b.parts;
+      const lv = lvl('schalter'), b = lv.make(700, 480), [bat, sw, lamp] = b.parts;
       sw.on = true;
       const wires = [{ a: [bat, 1], b: [lamp, 0] }, { a: [lamp, 1], b: [bat, 0] }];
       const res = C.analyze(b.parts, wires);
       return lv.check({ parts: b.parts, res, main: C.main(res) });
     })();
     expect('Kreis ohne Schalter löst „Der Schalter“ nicht (mit Hinweis)', !direkt.done && !!direkt.note);
+    /* Neue Stufen: typische Fehlversuche lösen sie nicht */
+    const tryIt = (id, extra, wiring) => {
+      const lv = lvl(id), b = lv.make(700, 480), more = (extra || []).map((k) => ({ kind: k, x: 350, y: 130, rot: 0, on: true }));
+      const parts = [...b.parts, ...more], wires = [...b.wires, ...wiring(b.parts, more)];
+      const res = C.analyze(parts, wires);
+      return lv.check({ parts, res, main: C.main(res) });
+    };
+    const ring = (list) => list.map(([p, e = 0], i) => { const [q, qe = 0] = list[(i + 1) % list.length]; return { a: [p, 1 - e], b: [q, qe] }; });
+    expect('„Die Metallkette“: nur Büroklammer reicht nicht', !tryIt('kette', ['klammer'], ([bat, lamp], [k]) => ring([[bat], [lamp], [k]]).slice(1)).done);
+    expect('„Die Metallkette“: Holz sperrt den Kreis', !tryIt('kette', ['holz', 'muenze'], ([bat, lamp], [h, m]) => [{ a: [lamp, 1], b: [h, 1] }, { a: [h, 0], b: [m, 1] }, { a: [m, 0], b: [bat, 0] }]).done);
+    expect('„Nordpol links“: Nordpol rechts löst es nicht', !tryIt('pole', [], ([bat, coil]) => ring([[bat], [coil]])).done);
+    expect('„Hell mit Schalter“: ohne zweite Batterie nicht', !tryIt('hellschalter', [], ([bat, sw, lamp]) => { sw.on = true; return ring([[bat], [sw], [lamp]]); }).done);
+    expect('„Zwei Lampen“: mit einer Batterie nicht', !tryIt('zweilampen', [], ([bat, a, b]) => [{ a: [b, 1], b: [bat, 0] }]).done);
+    expect('„Zwei Schalter“: nur ein Schalter im Kreis löst es nicht', !tryIt('zweischalter', [], ([bat, s1, s2, lamp]) => { s1.on = true; return ring([[bat], [s1], [lamp]]); }).done);
+    expect('„Magnet zum Ausschalten“: Nordpol rechts löst es nicht', !tryIt('magnetschalter', [], ([bat, sw, coil]) => { sw.on = true; return ring([[bat], [sw], [coil]]); }).done);
+    expect('„Magnet zum Ausschalten“: ohne Schalter löst es nicht', !tryIt('magnetschalter', [], ([bat, sw, coil]) => ring([[bat], [coil, 1]])).done);
+    expect('„Drei Verbraucher“: mit zwei Batterien nicht', !tryIt('drei', ['batterie'], ([bat, lamp, fan, coil], [b1]) => ring([[bat], [lamp], [fan], [coil], [b1]])).done);
+    expect('„Das große Kraftwerk“: Nordpol rechts löst es nicht', !tryIt('alles', ['batterie', 'batterie'], ([bat, sw, lamp, fan, coil], [b1, b2]) => { sw.on = true; return ring([[bat], [sw], [lamp], [fan], [coil], [b1], [b2]]); }).done);
   }
 }
 
@@ -469,6 +502,15 @@ if (WW.magnet && WW.magnet.LEVELS) {
     expect('Magnet unter dem Kompass (Nordpol nach oben) löst „Nadel nach unten“ nicht', !wrong('kompass', ([c]) => [mk('stabmagnet', c.x, c.y + 130, { angle: -Math.PI / 2 })]));
     expect('Ausgeschalteter Elektromagnet löst „Strom macht Magnet“ nicht', !wrong('elektro', ([c]) => [mk('klammer', c.x + 95, c.y), mk('klammer', c.x - 95, c.y)]));
     expect('Ausgeschaltet löst „Plus und Minus tauschen“ nicht', !wrong('umpolen', ([coil]) => { coil.on = false; return []; }));
+    expect('Anziehende Pole: zwei Magnete mit gleichen Polen lösen „Magnete ziehen sich an“ nicht', !wrong('anziehen', ([m]) => [mk('stabmagnet', m.x + 126, m.y, { angle: Math.PI })]));
+    expect('Kompass am Nordpol löst „Wo liegt der Südpol?“ nicht', !wrong('suedpol', ([m]) => { const n = WW.magnet.poles(m).find((p) => p[2] > 0), d = Math.hypot(n[0] - m.x, n[1] - m.y); return [mk('kompass', n[0] + (n[0] - m.x) / d * 78, n[1] + (n[1] - m.y) / d * 78)]; }));
+    expect('Klammer am Magneten statt am Nagel löst „Nagel wird zum Magneten“ nicht', !wrong('bruecke', ([m]) => [mk('nagel', m.x + 100, m.y), mk('klammer', m.x, m.y - 80)]));
+    expect('Schwacher Elektromagnet löst „Viele Windungen“ nicht', !wrong('staerker', ([c]) => [mk('klammer', c.x + 95, c.y), mk('klammer', c.x - 95, c.y), mk('klammer', c.x + 30, c.y - 25)]));
+    expect('Ein Klotz löst „Zwei Klötze dazwischen“ nicht', !wrong('holz2', ([m]) => [mk('holz', m.x + 91, m.y), mk('klammer', m.x + 62 + 58 + 24, m.y)]));
+    expect('Kette ohne zweiten Nagel löst „Eine Kette aus Eisen“ nicht', !wrong('kette', ([m]) => [mk('nagel', m.x + 100, m.y), mk('klammer', m.x + 100 + 38 + 24, m.y)]));
+    expect('Nicht umgepolt löst „Strom stößt den Magneten ab“ nicht', !wrong('abstoss-strom', () => []));
+    expect('Nagel weit weg vom Hufeisen löst „Nagel zwischen den Polen“ nicht', !wrong('huf', ([m]) => [mk('nagel', m.x + 250, m.y - 150)]));
+    expect('Magnet über beiden Kompassen (Nordpol links) löst „Zwei Nadeln nach links“ nicht', !wrong('zwei-kompasse', ([c]) => [mk('stabmagnet', c.x, c.y + 152, { angle: Math.PI })]));
   }
 }
 
@@ -565,6 +607,20 @@ if (WW.plant && WW.plant.LEVELS) {
     const st = L.profi.make().solve(); st.parts = { ...st.parts }; if (k === 'sonne') st.parts.sonne = 'schattig'; if (k === 'kanne') st.parts.kanne = 'wenig'; if (k === 'eis') st.parts.heizung = 'warm';
     return !judge(L.profi, st);
   }) && !judge(L.profi, { ...L.profi.make().solve(), soil: 'lehm' }));
+  /* neue Stufen: Musterlösung löst (oben), Fehlversuche nicht, leeres Brett nicht */
+  expect('Stufenzahl mindestens 15', P.LEVELS.length >= 15 && new Set(P.LEVELS.map((d) => d.id)).size === P.LEVELS.length);
+  expect('Durst: wenig Wasser reicht nicht', !judge(L.durst, fix(L.durst, { kanne: 'wenig' })) && !judge(L.durst, fix(L.durst, { kanne: 'viel' })));
+  expect('Schatten: schwache Lampe reicht nicht', !judge(L.schatten, fix(L.schatten, { lampe: 'schwach' })) && judge(L.schatten, fix(L.schatten, { lampe: 'hell' })));
+  expect('Faul: viel Wasser im Lehm keimt nicht, wenig schon', !judge(L.faul, fix(L.faul, { kanne: 'viel' })) && judge(L.faul, fix(L.faul, { kanne: 'wenig' })));
+  expect('Heiß: nur eins richten reicht nicht, Heizung warm auch nicht', !judge(L.heiss, fix(L.heiss, { heizung: undefined })) && !judge(L.heiss, fix(L.heiss, { kanne: 'genug' })) && !judge(L.heiss, fix(L.heiss, { kanne: 'genug', heizung: 'warm' })) && judge(L.heiss, fix(L.heiss, { kanne: 'genug', heizung: undefined })));
+  expect('Sand: ohne und mit viel Dünger nicht, mit wenig schon', !judge(L.sand, fix(L.sand, {})) && !judge(L.sand, fix(L.sand, { duenger: 'viel' })) && judge(L.sand, fix(L.sand, { duenger: 'wenig' })));
+  expect('Riesenbohne: viel und kein Dünger reichen nicht', !judge(L.zuviel, fix(L.zuviel, { duenger: undefined })) && !judge(L.zuviel, fix(L.zuviel, {})));
+  expect('Schreibtisch: nur Lampe, schwache Lampe oder viel Dünger nicht', !judge(L.schreibtisch, fix(L.schreibtisch, { lampe: 'hell' })) && !judge(L.schreibtisch, fix(L.schreibtisch, { lampe: 'schwach', duenger: 'wenig' })) && !judge(L.schreibtisch, fix(L.schreibtisch, { lampe: 'hell', duenger: 'viel' })));
+  const kr = L.kresse.make().solve(), wl = L.wettlauf.make().solve();
+  expect('Kresse: jeder einzelne Fehler genügt, um zu scheitern', [{ duenger: undefined }, { kanne: 'wenig' }, { sonne: undefined }, { duenger: 'viel' }].every((p) => !judge(L.kresse, { ...kr, parts: { ...kr.parts, ...p } })) && !judge(L.kresse, { ...kr, soil: 'lehm' }) && !judge(L.kresse, { ...kr, soil: 'sand' }));
+  expect('Wettlauf: jeder einzelne Fehler genügt, um zu scheitern', [{ duenger: undefined }, { kanne: 'viel' }, { kanne: 'wenig' }, { sonne: 'schattig' }, { heizung: 'warm' }, { duenger: 'viel' }].every((p) => !judge(L.wettlauf, { ...wl, parts: { ...wl.parts, ...p } })) && !judge(L.wettlauf, { ...wl, soil: 'lehm' }) && !judge(L.wettlauf, { ...wl, soil: 'sand' }));
+  expect('Dünger: wenig hilft, viel verbrennt', P.simulate(P.cond({ seed: 'bohne', soil: 'erde', parts: { sonne: 'hell', kanne: 'genug', duenger: 'wenig' } }), 14).m > P.simulate(P.cond({ seed: 'bohne', soil: 'erde', parts: { sonne: 'hell', kanne: 'genug' } }), 14).m
+    && P.reason(P.simulate(P.cond({ seed: 'bohne', soil: 'erde', parts: { sonne: 'hell', kanne: 'genug', duenger: 'viel' } }), 14), P.cond({ seed: 'bohne', soil: 'erde', parts: { sonne: 'hell', kanne: 'genug', duenger: 'viel' } })) === 'duengerViel');
 }
 
 /* Schwimmlabor: Was schwimmt, schwebt oder sinkt? Steigt der Pegel? */
@@ -608,6 +664,7 @@ if (WW.buoyancy && WW.buoyancy.LEVELS) {
   };
   const run = (st) => { for (let i = 0; i < 120 * 8; i++) B.step(st.tank, 400, st.items, 1 / 120, null); return st; };
   const judge = (def, st) => def.check({ items: st.items, tank: st.tank, held: null });
+  const tankX = () => 300;
   for (const def of B.LEVELS) {
     expect(def.id + ': Anfang löst es nicht', !judge(def, run(setup(def))).done);
     const st = setup(def);
@@ -616,7 +673,39 @@ if (WW.buoyancy && WW.buoyancy.LEVELS) {
   }
   /* Falsche Wege */
   {
-    const [sort, ei, knete, salz, boot] = B.LEVELS;
+    const L = Object.fromEntries(B.LEVELS.map((l) => [l.id, l]));
+    const sort = L.sortieren, ei = L.ei, knete = L.knete, salz = L.salz, boot = L.schweben;
+    expect('mindestens 15 Stufen', B.LEVELS.length >= 15);
+    const into = (st, kind, x, y) => { const o = st.items.find((q) => q.kind === kind); o.tank = true; o.x = x; o.y = y; o.vy = 0; return o; };
+    let st0 = setup(L.oel); L.oel.solve(st0.items, st0.tank); st0.tank.fluid = 'wasser'; run(st0);
+    expect('Sortieren in Wasser löst „Im Öl“ nicht (mit Hinweis)', !judge(L.oel, st0).done && !!judge(L.oel, st0).note);
+    st0 = setup(L.tiefer); into(st0, 'apfel', 180, 40); run(st0);
+    expect('Apfel im Wasser löst „tiefer“ nicht (mit Hinweis)', !judge(L.tiefer, st0).done && !!judge(L.tiefer, st0).note);
+    st0 = setup(L.eisoel); into(st0, 'eis', 180, 40); run(st0);
+    expect('Eis im Wasser löst „schwebt“ nicht (mit Hinweis)', !judge(L.eisoel, st0).done && !!judge(L.eisoel, st0).note);
+    st0 = setup(L.eischweben); into(st0, 'ei', 180, 40); st0.tank.fluid = 'salzwasser'; run(st0);
+    expect('Ei in Salzwasser löst „schwebt“ nicht', !judge(L.eischweben, st0).done && !!judge(L.eischweben, st0).note);
+    st0 = setup(L.eischweben); L.eischweben.solve(st0.items, st0.tank); st0.items[0].y = 300; run(st0);
+    expect('Ei am Boden löst „schwebt“ nicht', !judge(L.eischweben, st0).done);
+    st0 = setup(L.pegel); for (const k of ['stein', 'holz']) into(st0, k, k === 'stein' ? 120 : 250, 40); run(st0);
+    expect('Stein und Holz lösen „Pegel“ nicht (mit Hinweis)', !judge(L.pegel, st0).done && !!judge(L.pegel, st0).note);
+    st0 = setup(L.pegel); for (const k of ['stein', 'eisen', 'holz']) into(st0, k, k === 'stein' ? 90 : k === 'eisen' ? 190 : 280, 40); run(st0);
+    expect('Alle drei lösen „Pegel“ nicht (zu hoch)', !judge(L.pegel, st0).done);
+    st0 = setup(L.pegelknete); into(st0, 'knetkugel', 180, 40); run(st0);
+    expect('Knetkugel löst „Pegel mit Knete“ nicht', !judge(L.pegelknete, st0).done && !!judge(L.pegelknete, st0).note);
+    st0 = setup(L.eisberg); into(st0, 'eis', 180, 40); run(st0);
+    expect('Eis im Wasser löst „Eisberg“ nicht (mit Hinweis)', !judge(L.eisberg, st0).done && !!judge(L.eisberg, st0).note);
+    st0 = setup(L.schichten); L.schichten.solve(st0.items, st0.tank); st0.tank.fluid = 'wasser'; run(st0);
+    expect('Drei Schichten in Wasser löst es nicht', !judge(L.schichten, st0).done);
+    st0 = setup(L.schichten); L.schichten.solve(st0.items, st0.tank); st0.items.find((o) => o.kind === 'eisen').tank = false; run(st0);
+    expect('Drei Schichten ohne Eisen löst es nicht (mit Hinweis)', !judge(L.schichten, st0).done && !!judge(L.schichten, st0).note);
+    st0 = setup(L.taucher); L.taucher.solve(st0.items, st0.tank); const eisenT = st0.items.find((o) => o.kind === 'eisen'), steinT = st0.items.find((o) => o.kind === 'stein');
+    eisenT.tank = false; steinT.tank = true; steinT.x = tankX(st0); steinT.y = 40; run(st0);
+    expect('Taucher mit Stein statt Eisen löst es nicht (Pegel zu hoch)', !judge(L.taucher, st0).done && !!judge(L.taucher, st0).note);
+    st0 = setup(L.finale); L.finale.solve(st0.items, st0.tank); const fe = st0.items.find((o) => o.kind === 'eisen'); fe.tank = true; fe.x = 300; fe.y = 40; run(st0);
+    expect('Finale mit Eisen löst es nicht (Pegel zu hoch)', !judge(L.finale, st0).done);
+    st0 = setup(L.finale); L.finale.solve(st0.items, st0.tank); st0.items.find((o) => o.kind === 'knetboot').kind = 'knetkugel'; run(st0);
+    expect('Finale mit Knetkugel löst es nicht', !judge(L.finale, st0).done);
     let st = setup(sort);
     st.items.forEach((o, i) => { o.tank = true; o.x = 60 + i * 80; o.y = 40; });
     expect('Alles ins Becken löst „Schwimmt oder sinkt?“ nicht', !judge(sort, run(st)).done);
@@ -663,6 +752,21 @@ if (WW.motion && WW.motion.LEVELS) {
   expect('Langes Pendel schwingt zu langsam', !wrong('schnell', (b) => { b.pend.phi = 0.5; }).done);
   expect('Pendel auf der Erde ist nicht auf dem Mond', !wrong('mond', (b) => { b.pend.phi = 0.5; }, 25).done);
   expect('Feder auf der Erde fällt nicht wie die Kugel', !wrong('feder', (b) => { const w = b.world.floorY - 280; b.items.push(M.newThing('stahl', 400, w), M.newThing('feder', 500, w)); }, 25).done);
+  const fl = (kinds, y, m) => (b) => kinds.forEach((k, i) => b.items.push(M.newThing(k, b.world.ramp.foot[0] + 60 + i * 90, b.world.floorY - y, m && m[i])));
+  expect('Klotz auf Gummi rutscht nicht', !wrong('rutschen', (b) => { const o = M.newThing('klotz', 0, 0); M.placeOnRamp(b.world, o, 60); b.items.push(o); }).done);
+  expect('Leichte Kugel schwingt mit kurzem Faden nicht als schwer', !wrong('schwerschnell', (b) => { b.pend.len = M.LENGTHS.kurz; b.pend.phi = 0.5; }).done);
+  expect('Schwere Kugel am langen Faden ist zu langsam', !wrong('schwerschnell', (b) => { b.pend.mass = 'schwer'; b.pend.phi = 0.5; }).done);
+  expect('Schwerfall: ohne Massen zählt nicht', !wrong('schwerfall', fl(['gummi', 'stahl'], 280)).done);
+  expect('Schwerfall: aus verschiedenen Höhen nicht gleichzeitig', !wrong('schwerfall', (b) => { b.items.push(M.newThing('gummi', 400, b.world.floorY - 150, 'leicht'), M.newThing('stahl', 500, 30, 'schwer')); }, 8).done);
+  expect('Fall auf der Erde ist nicht lang genug für den Mond', !wrong('mondfall', fl(['stahl'], 280)).done);
+  expect('Mond, aber zu niedrig losgelassen', !wrong('mondfall', (b) => { b.world.planet = 'mond'; fl(['stahl'], 130)(b); }).done);
+  expect('Rollen: auf Eis rutscht der Klotz', !wrong('rollen', (b) => { const k = M.newThing('klotz', 0, 0), s = M.newThing('stahl', 0, 0); M.placeOnRamp(b.world, k, 60); M.placeOnRamp(b.world, s, 200); b.items.push(k, s); }).done);
+  expect('Mondtempo: flache Rampe ist zu langsam', !wrong('mondtempo', (b) => { const o = M.newThing('stahl', 0, 0); M.placeOnRamp(b.world, o, 40); b.items.push(o); }).done);
+  expect('Mondtempo: Tempo von der Erde zählt nicht', !wrong('mondtempo', (b) => { b.world.planet = 'erde'; b.world.ramp.angle = 50; const o = M.newThing('stahl', 0, 0); M.placeOnRamp(b.world, o, 40); b.items.push(o); }).done);
+  expect('Wettlauf: gleicher Start, die Stahlkugel gewinnt', !wrong('wettlauf', (b) => { const k = M.newThing('stahl', 0, 0), t = M.newThing('tischtennis', 0, 0); M.placeOnRamp(b.world, k, 100); M.placeOnRamp(b.world, t, 100); b.items.push(k, t); }, 8).done);
+  expect('Fallzeit: zu niedrig', !wrong('fallzeit', fl(['stahl'], 140)).done);
+  expect('Fallzeit: zu hoch', !wrong('fallzeit', fl(['stahl'], 400)).done);
+  expect('Fallzeit: Mond zählt nicht', !wrong('fallzeit', (b) => { b.world.planet = 'mond'; fl(['stahl'], 230)(b); }, 8).done);
   expect('Feder und Kugel in verschiedenen Höhen sind nicht gleichzeitig', !wrong('feder', (b) => { b.world.planet = 'mond'; b.items.push(M.newThing('stahl', 400, b.world.floorY - 150), M.newThing('feder', 500, 30)); }, 8).done);
 }
 
@@ -764,7 +868,7 @@ if (WW.sound) {
 /* Schall- und Wellenlabor-Rätsel: Musterlösung löst, leere Kammer und Fehlversuche nicht */
 if (WW.sound && WW.sound.LEVELS) {
   const K = WW.sound, expect = (name, ok) => { if (!ok) problems.push('Schalllabor-Rätsel: ' + name); };
-  expect('mindestens 4 Stufen', K.LEVELS.length >= 4);
+  expect('mindestens 15 Stufen', K.LEVELS.length >= 15);
   expect('Stufen-IDs sind einmalig', new Set(K.LEVELS.map((l) => l.id)).size === K.LEVELS.length);
   for (const def of K.LEVELS) {
     const name = def.id;
@@ -786,7 +890,7 @@ if (WW.sound && WW.sound.LEVELS) {
 /* Gewächshaus-Rätsel (Tüftler-Raum): Musterlösung löst, leeres Brett und zu wenig Batterien nicht */
 if (WW.garden && WW.circuit) {
   const C = WW.circuit, G = WW.garden, expect = (name, ok) => { if (!ok) problems.push('Gewächshaus: ' + name); };
-  expect('mindestens 4 Stufen', G.LEVELS.length >= 4);
+  expect('mindestens 15 Stufen', G.LEVELS.length >= 15);
   expect('Stufen-IDs sind einmalig', new Set(G.LEVELS.map((l) => l.id)).size === G.LEVELS.length);
   for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
     for (const def of G.LEVELS) {
@@ -795,8 +899,11 @@ if (WW.garden && WW.circuit) {
       expect(name + ': Pflichtfelder', def.id && def.title && def.task && def.hint && def.win && def.allowed && typeof def.allowed === 'object');
       const b = def.make(W, H);
       expect(name + ': leeres Brett löst es nicht', !judge(b.parts.slice(), []).done);
+      expect(name + ': unverändertes Brett löst es nicht', !judge(b.parts.slice(), b.wires.slice()).done);
       const sol = b.solve();
       expect(name + ': Musterlösung löst es', judge([...b.parts, ...sol.parts], [...b.wires, ...sol.wires]).done === true);
+      expect(name + ': feste Teile liegen im Bild', b.parts.every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
+      for (const t of def.texts || []) expect(name + ': Hinweistext ohne Rest', !/undefined|\[object/.test(t));
       expect(name + ': Teile liegen im Bild', [...b.parts, ...sol.parts].every((p) => p.x > 60 && p.x < W - 60 && p.y > 50 && p.y < H - 50));
       for (const p of sol.parts) expect(name + ': Lösung nutzt nur erlaubte Teile (' + p.kind + ')', (def.allowed[p.kind] || 0) >= sol.parts.filter((q) => q.kind === p.kind).length);
     }
