@@ -120,12 +120,26 @@ if (WW.optics) {
   expect('Ziel abseits bleibt offen', [...r.targets.values()][0] === 'offen');
   r = O.trace([lamp(), ziel('ziel-rot', 500, 300)], box);
   expect('Ziel hält das Licht auf', r.every((s) => s.b[0] <= 501));
+  /* Mauer, Filter, Strahlteiler, Ziel mit mehreren Strahlen */
+  r = O.trace([lamp(), { kind: 'wand', x: 400, y: 300, angle: 0, len: 100 }], box);
+  expect('Mauer hält das Licht auf', r.length === 1 && r[0].b[0] < 401);
+  r = O.trace([lamp(), { kind: 'filter-rot', x: 400, y: 300, angle: 0 }], box);
+  expect('roter Filter macht weißes Licht rot', r.length === 2 && r[1].color === O.SPECTRUM[0].color && !r[1].white);
+  r = O.trace([lamp({ light: 'blau' }), { kind: 'filter-rot', x: 400, y: 300, angle: 0 }], box);
+  expect('roter Filter verschluckt blaues Licht', r.length === 1);
+  r = O.trace([lamp({ light: 'rot' }), { kind: 'filter-rot', x: 400, y: 300, angle: 0 }], box);
+  expect('roter Filter lässt rotes Licht durch', r.length === 2);
+  r = O.trace([lamp(), { kind: 'strahlteiler', x: 400, y: 300, angle: Math.PI / 4 }], box);
+  expect('Strahlteiler macht aus einem Strahl zwei', r.length === 3 && r.some((s) => s.a[0] > 399 && s.b[1] < 1) && r.some((s) => s.a[0] > 399 && s.b[0] > 1000));
+  r = O.trace([lamp({ bundle: true }), ziel('ziel-weiss', 500, 300), ...[]], box);
+  const need = { ...ziel('ziel-weiss', 500, 300), len: 20, need: 5 }, one = { ...need, need: 1 };
+  expect('Ziel mit need wartet auf alle Strahlen', O.trace([lamp({ bundle: true }), need], box).targets.get(need) === 'offen' && O.trace([lamp({ bundle: true }), one], box).targets.get(one) === 'ok');
   /* Rätsel: Musterlösung löst, leere Werkbank nicht, kleine Fehler sind erlaubt */
   if (WW.puzzles) {
     for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
       for (const def of WW.puzzles.LEVELS) {
         const b = WW.puzzles.build(def, W, H), name = `Rätsel ${def.id} (${W}×${H})`;
-        const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
+        const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.walls, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
         expect(name + ': Musterlösung löst es', ok(b.solution));
         expect(name + ': leere Werkbank löst es nicht', !ok([]));
         expect(name + ': Ziele liegen im Bild', b.targets.length > 0 && b.targets.every((t) => t.x > 0 && t.x < W && t.y > 0 && t.y < H));
@@ -328,7 +342,7 @@ if (WW.lab && WW.lab.riddles) {
   /* Der Baustein mit einem Spielzeug-Labor, ohne Browser */
   const el = (tag, attrs = {}, ...kids) => {
     const e = { tag, hidden: !!attrs.hidden, textContent: '', innerHTML: '', onclick: attrs.onclick, kids, style: {}, toggles: {},
-      classList: { toggle(c, on) { e.toggles[c] = on; }, add() {}, remove() {} } };
+      classList: { toggle(c, on) { e.toggles[c] = on; }, add() {}, remove() {} }, setAttribute() {} };
     return e;
   };
   const bench = el('div'), about = el('div');
@@ -355,6 +369,28 @@ if (WW.lab && WW.lab.riddles) {
   rd.modeBtn.onclick();
   expect('Baustein: zurück zum freien Ausprobieren', rd.active === null && freed === 1 && about.hidden === false && rd.el.hidden === true);
   const texts = WW.lab.riddleTexts(levels, { maxTotal: 2 });
+  /* Sperre (lock): nur gelöste Stufen und die erste ungelöste sind wählbar */
+  {
+    const lv = ['a', 'b', 'c'].map((id) => ({ id, title: id, task: 't', hint: 'h', allowed: {} }));
+    let done = false;
+    const lk = WW.lab.riddles({ h: el, id: 'lock-test', levels: lv, bench: el('div'), about: el('div'), lock: true, refresh: () => lk.refresh(), load: () => ({}), free() {}, check: () => ({ done }) });
+    const btns = lk.el.kids[0].kids;
+    lk.start(2);
+    expect('Sperre: spätere Stufe lässt sich nicht starten', lk.active === null);
+    lk.start(0);
+    expect('Sperre: Stufe 2 und 3 gesperrt, 1 offen', lk.active.index === 0 && !btns[0].disabled && btns[1].disabled && btns[2].disabled);
+    lk.start(1);
+    expect('Sperre: Stufe 2 noch nicht wählbar', lk.active.index === 0);
+    done = true; lk.judge();
+    expect('Sperre: nach dem Lösen öffnet die nächste Stufe', !btns[1].disabled && btns[2].disabled);
+    lk.start(1);
+    expect('Sperre: nächste Stufe startet', lk.active.index === 1);
+    lk.start(0);
+    expect('Sperre: gelöste Stufe wieder wählbar', lk.active.index === 0);
+    const free = WW.lab.riddles({ h: el, id: 'free-test', levels: lv, bench: el('div'), about: el('div'), refresh: () => free.refresh(), load: () => ({}), free() {}, check: () => ({ done: false }) });
+    free.start(2);
+    expect('Ohne Sperre bleiben alle Stufen frei', free.active && free.active.index === 2);
+  }
   expect('Baustein: Texte für die Vertonung', texts.includes('Rätsel 1: Eins') && texts.includes('Aufgabe <b>eins</b>. <i>Tipp:</i> Tipp eins.') && texts.includes('Getroffen: <b>1</b> von <b>2</b>.') && texts.includes('Juhu!'));
 }
 

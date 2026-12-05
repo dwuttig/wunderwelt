@@ -105,10 +105,25 @@
     KINDS['ziel-' + TARGET_KEYS[i]] = { title: 'Ziel ' + c.name, group: 'Ziele', optic: 'target', want: TARGET_KEYS[i], color: c.color, shape: () => targetShape(96) };
   });
 
+  /* Hindernis: eine feste Mauer, die Licht verschluckt. len ist ihre Länge (Standard 160). */
+  KINDS.wand = { title: 'Mauer', optic: 'block', shape: () => targetShape(160) };
+  /* Strahlteiler: lässt die Hälfte des Lichts durch und wirft die andere Hälfte zurück */
+  KINDS.strahlteiler = {
+    title: 'Strahlteiler', group: 'Spiegel', optic: 'splitter',
+    shape: () => ({ parts: [seg([0, -80], [0, 80])], outline: [[0, -80], [0, 80]], closed: false }),
+  };
+  /* Farbfilter: weißes Licht wird zur Filterfarbe, die gleiche Farbe geht durch, alles andere bleibt hängen */
+  [['rot', 0], ['gruen', 3], ['blau', 4]].forEach(([key, i]) => {
+    KINDS['filter-' + key] = {
+      title: 'Filter ' + SPECTRUM[i].name, group: 'Filter', optic: 'filter', k: SPECTRUM[i].k, color: SPECTRUM[i].color,
+      shape: () => targetShape(100),
+    };
+  });
+
   const shapes = {};
   const shape = (kind) => shapes[kind] || (shapes[kind] = KINDS[kind].shape());
   /* Form eines Gegenstands; Ziele können eine eigene Länge haben */
-  const shapeOf = (obj) => (KINDS[obj.kind].optic === 'target' && obj.len ? (shapes['len' + obj.len] = shapes['len' + obj.len] || targetShape(obj.len)) : shape(obj.kind));
+  const shapeOf = (obj) => (obj.len && ['target', 'block'].includes(KINDS[obj.kind].optic) ? (shapes['len' + obj.len] = shapes['len' + obj.len] || targetShape(obj.len)) : shape(obj.kind));
 
   /* Lokale Teile eines Gegenstands in Werkbank-Koordinaten */
   function place(obj) {
@@ -184,6 +199,7 @@
     const out = [];
     /* Ziele: offen, ok (richtiges Licht getroffen) oder falsch (anderes Licht) */
     const targets = new Map(objects.filter((o) => KINDS[o.kind].optic === 'target').map((o) => [o, 'offen']));
+    const count = new Map();
     out.targets = targets;
     while (queue.length && out.length < MAX_SEGMENTS) {
       const ray = queue.shift();
@@ -199,14 +215,21 @@
       const { p, n } = best, kind = p.kind;
       if (kind.optic === 'target') {
         const right = kind.want === 'weiss' ? ray.k === null : ray.k !== null && Math.abs(ray.k - SPECTRUM[TARGET_KEYS.indexOf(kind.want)].k) < 1e-6;
-        if (right) targets.set(p.obj, 'ok');
-        else if (targets.get(p.obj) === 'offen') targets.set(p.obj, 'falsch');
+        if (right) {
+          /* Manche Ziele wollen mehrere Strahlen (need) */
+          count.set(p.obj, (count.get(p.obj) || 0) + 1);
+          if (count.get(p.obj) >= (p.obj.need || 1)) targets.set(p.obj, 'ok');
+        } else if (targets.get(p.obj) === 'offen') targets.set(p.obj, 'falsch');
         continue;
       }
       const next = (d, k = ray.k, color = ray.color) => queue.push({
         o: add(end, mul(d, EPS * 2)), d, k, color, dist: ray.dist + t, depth: ray.depth + 1,
       });
-      if (kind.optic === 'mirror') next(reflect(ray.d, n));
+      if (kind.optic === 'block') continue;
+      if (kind.optic === 'filter') {
+        if (ray.k === null || Math.abs(ray.k - kind.k) < 1e-6) next(ray.d, kind.k, kind.color);
+      } else if (kind.optic === 'splitter') { next(reflect(ray.d, n)); next(ray.d); }
+      else if (kind.optic === 'mirror') next(reflect(ray.d, n));
       else if (kind.optic === 'glass') {
         /* Weißes Licht zerfällt im Prisma in seine Farben. */
         const colors = ray.k === null && kind.dispersive ? SPECTRUM : [{ k: ray.k, color: ray.color }];
