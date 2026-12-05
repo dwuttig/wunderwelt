@@ -115,6 +115,11 @@ sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
 Ziele und Lampe sind fest (`locked`), die Ziele werden aus einer Musterlösung
 berechnet, damit sie immer erreichbar sind.
+Stufen 6–15 bringen **Hindernisse und neue Teile**: `wand` (Mauer, verschluckt Licht, `len`),
+`strahlteiler` (halb durchlässiger Spiegel), `filter-rot/gruen/blau` (Farbfilter). Eine Stufe liefert in
+`make` zusätzlich `walls` (feste Mauern, Helfer `wall(x, y, len, angle)`) und `targets` mit festem Ort
+(`{ want, x, y, angle, len, need? }`; `need` = so viele Strahlen müssen das Ziel treffen).
+Ziele aus `wants` werden wie bisher aus der Musterlösung berechnet.
 
 ## Rätselmodus (für alle Labore)
 

@@ -25,7 +25,7 @@
 
   /* ---------- Texte ---------- */
   const INFO = {
-    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Löschen</b>. Probier auch die <b>Rätsel</b> aus!',
+    leer: 'Zieh eine <b>Linse</b>, einen <b>Spiegel</b>, einen <b>Filter</b> oder ein <b>Prisma</b> aus dem Inventar in den Lichtstrahl. Tippe ein Teil an: Rundherum erscheinen Knöpfe zum <b>Drehen</b> und <b>Löschen</b>. Probier auch die <b>Rätsel</b> aus!',
     lampe: 'Die <b>Lampe</b> schickt Licht los. Licht läuft immer <b>geradeaus</b>, bis es auf etwas trifft. Weißes Licht ist eine Mischung aus allen Regenbogenfarben.',
     sammellinse: 'Eine <b>Sammellinse</b> ist in der Mitte dick. Sie lenkt die Strahlen zueinander hin. Wo sie sich treffen, liegt der <b>Brennpunkt</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
     zerstreuungslinse: 'Eine <b>Zerstreuungslinse</b> ist in der Mitte dünn. Sie lenkt die Strahlen <b>auseinander</b>. Tipp: Stell die Lampe auf „Viele Strahlen“.',
@@ -33,6 +33,12 @@
     hohlspiegel: 'Ein <b>Hohlspiegel</b> ist nach innen gewölbt, wie ein Löffel. Er wirft gerade Strahlen so zurück, dass sie sich im <b>Brennpunkt</b> treffen.',
     prisma: 'Ein <b>Prisma</b> ist ein Glaskörper mit drei Kanten. Im Glas wird Licht langsamer, darum knickt es ab. Man sagt: Es wird <b>gebrochen</b>. Jede Farbe knickt verschieden stark ab, <b>Violett</b> am meisten und <b>Rot</b> am wenigsten. So wird aus weißem Licht ein Regenbogen. Tipp: Probier mal rotes Licht.',
   };
+  INFO.wand = 'Eine <b>Mauer</b> hält das Licht auf. Es kommt nicht hindurch und nicht um die Ecke. Du musst es mit <b>Spiegeln</b> daran vorbeilenken. Die Mauer kannst du nicht verschieben.';
+  INFO.strahlteiler = 'Ein <b>Strahlteiler</b> ist ein halb durchlässiger Spiegel. Die eine Hälfte des Lichts geht <b>geradeaus</b> hindurch, die andere Hälfte wird wie von einem Spiegel <b>zur Seite</b> geworfen. So wird aus einem Strahl zwei.';
+  const FILTER = { rot: 'rot', gruen: 'grün', blau: 'blau' };
+  for (const k of Object.keys(FILTER)) {
+    INFO['filter-' + k] = `Ein <b>Farbfilter</b> ist wie buntes Glas. Weißes Licht wird hinter dem Filter <b>${FILTER[k]}</b>. Licht in der gleichen Farbe geht hindurch. Alle anderen Farben bleiben im Filter hängen.`;
+  }
   const ADJ = { rot: 'rotes', orange: 'oranges', gelb: 'gelbes', gruen: 'grünes', blau: 'blaues', violett: 'violettes' };
   for (const k of ['weiss', ...WW.optics.TARGET_KEYS]) {
     INFO['ziel-' + k] = k === 'weiss'
@@ -53,7 +59,7 @@
   }
 
   function drawObject(ctx, obj, selected, status) {
-    const { optics } = WW, kind = optics.KINDS[obj.kind], sh = optics.shape(obj.kind);
+    const { optics } = WW, kind = optics.KINDS[obj.kind], sh = optics.shapeOf(obj);
     ctx.save();
     ctx.translate(obj.x, obj.y);
     ctx.rotate(obj.angle || 0);
@@ -88,6 +94,18 @@
       ctx.strokeStyle = kind.color; ctx.lineWidth = 13;
       ctx.globalAlpha = st === 'ok' ? 1 : 0.5; line(); ctx.globalAlpha = 1;
       if (st === 'ok') { ctx.shadowColor = kind.color; ctx.shadowBlur = 26 * WW.glow.flat; line(); ctx.shadowBlur = 0; }
+    } else if (kind.optic === 'block') {
+      /* Mauer: dunkler Stein mit hellem Rand */
+      path(ctx, sh.outline, false);
+      ctx.strokeStyle = '#9a86d6'; ctx.lineWidth = 18; ctx.stroke();
+      ctx.strokeStyle = '#2b1d55'; ctx.lineWidth = 12; ctx.stroke();
+      ctx.strokeStyle = '#5d4aa0'; ctx.lineWidth = 12; ctx.setLineDash([10, 14]); ctx.stroke(); ctx.setLineDash([]);
+    } else if (kind.optic === 'filter') {
+      path(ctx, sh.outline, false);
+      ctx.strokeStyle = 'rgba(240, 240, 255, 0.85)'; ctx.lineWidth = 18; ctx.stroke();
+      ctx.strokeStyle = kind.color; ctx.globalAlpha = 0.8; ctx.lineWidth = 12;
+      ctx.shadowColor = kind.color; ctx.shadowBlur = 14 * WW.glow.flat; ctx.stroke();
+      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
     } else if (kind.optic === 'glass') {
       path(ctx, sh.outline, true);
       const fill = ctx.createLinearGradient(-60, -80, 60, 80);
@@ -112,6 +130,7 @@
       ctx.stroke();
       ctx.strokeStyle = '#eef4ff';
       ctx.lineWidth = 4;
+      if (kind.optic === 'splitter') ctx.setLineDash([12, 8]);
       ctx.shadowColor = '#b8d4ff';
       ctx.shadowBlur = 12 * WW.glow.flat;
       ctx.stroke();
@@ -201,7 +220,7 @@
     return false;
   }
   function hits(obj, p) {
-    const pts = WW.optics.outline(obj), closed = WW.optics.shape(obj.kind).closed;
+    const pts = WW.optics.outline(obj), closed = WW.optics.shapeOf(obj).closed;
     return (closed && inside(p, pts)) || nearLine(p, closed ? pts.concat([pts[0]]) : pts, closed ? 10 : 20);
   }
 
@@ -265,7 +284,7 @@
         fitBar(); measureView();
         const built = WW.puzzles.build(def, view[2], view[3]);
         lamp = built.lamp;
-        objects.splice(0, objects.length, lamp, ...built.targets);
+        objects.splice(0, objects.length, lamp, ...built.walls, ...built.targets);
         select(null); changed();
         return built;
       },
