@@ -120,12 +120,26 @@ if (WW.optics) {
   expect('Ziel abseits bleibt offen', [...r.targets.values()][0] === 'offen');
   r = O.trace([lamp(), ziel('ziel-rot', 500, 300)], box);
   expect('Ziel hält das Licht auf', r.every((s) => s.b[0] <= 501));
+  /* Mauer, Filter, Strahlteiler, Ziel mit mehreren Strahlen */
+  r = O.trace([lamp(), { kind: 'wand', x: 400, y: 300, angle: 0, len: 100 }], box);
+  expect('Mauer hält das Licht auf', r.length === 1 && r[0].b[0] < 401);
+  r = O.trace([lamp(), { kind: 'filter-rot', x: 400, y: 300, angle: 0 }], box);
+  expect('roter Filter macht weißes Licht rot', r.length === 2 && r[1].color === O.SPECTRUM[0].color && !r[1].white);
+  r = O.trace([lamp({ light: 'blau' }), { kind: 'filter-rot', x: 400, y: 300, angle: 0 }], box);
+  expect('roter Filter verschluckt blaues Licht', r.length === 1);
+  r = O.trace([lamp({ light: 'rot' }), { kind: 'filter-rot', x: 400, y: 300, angle: 0 }], box);
+  expect('roter Filter lässt rotes Licht durch', r.length === 2);
+  r = O.trace([lamp(), { kind: 'strahlteiler', x: 400, y: 300, angle: Math.PI / 4 }], box);
+  expect('Strahlteiler macht aus einem Strahl zwei', r.length === 3 && r.some((s) => s.a[0] > 399 && s.b[1] < 1) && r.some((s) => s.a[0] > 399 && s.b[0] > 1000));
+  r = O.trace([lamp({ bundle: true }), ziel('ziel-weiss', 500, 300), ...[]], box);
+  const need = { ...ziel('ziel-weiss', 500, 300), len: 20, need: 5 }, one = { ...need, need: 1 };
+  expect('Ziel mit need wartet auf alle Strahlen', O.trace([lamp({ bundle: true }), need], box).targets.get(need) === 'offen' && O.trace([lamp({ bundle: true }), one], box).targets.get(one) === 'ok');
   /* Rätsel: Musterlösung löst, leere Werkbank nicht, kleine Fehler sind erlaubt */
   if (WW.puzzles) {
     for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
       for (const def of WW.puzzles.LEVELS) {
         const b = WW.puzzles.build(def, W, H), name = `Rätsel ${def.id} (${W}×${H})`;
-        const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
+        const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.walls, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
         expect(name + ': Musterlösung löst es', ok(b.solution));
         expect(name + ': leere Werkbank löst es nicht', !ok([]));
         expect(name + ': Ziele liegen im Bild', b.targets.length > 0 && b.targets.every((t) => t.x > 0 && t.x < W && t.y > 0 && t.y < H));
