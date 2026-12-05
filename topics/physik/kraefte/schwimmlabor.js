@@ -29,7 +29,7 @@
   /* ---------- Texte ---------- */
   /* Artikel und Fürwort je Gegenstand, damit die Sätze stimmen */
   const WORDS = {
-    kork: ['Der', 'Er', 'ihn'], holz: ['Der', 'Er', 'ihn'], apfel: ['Der', 'Er', 'ihn'], ei: ['Das', 'Es', 'es'], uboot: ['Das', 'Es', 'es'],
+    kork: ['Der', 'Er', 'ihn'], holz: ['Der', 'Er', 'ihn'], apfel: ['Der', 'Er', 'ihn'], ei: ['Das', 'Es', 'es'], eis: ['Der', 'Er', 'ihn'], uboot: ['Das', 'Es', 'es'],
     knetboot: ['Das', 'Es', 'es'], knetkugel: ['Die', 'Sie', 'sie'], stein: ['Der', 'Er', 'ihn'], eisen: ['Die', 'Sie', 'sie'],
   };
   const INFO = {
@@ -38,6 +38,7 @@
     holz: 'Holz hat viele kleine Hohlräume mit Luft. Darum ist ein <b>Holzklotz</b> leichter als gleich viel Wasser.',
     apfel: 'Ein <b>Apfel</b> hat Luft zwischen seinen Zellen. Darum ist er leichter als gleich viel Wasser.',
     ei: 'Ein frisches <b>Ei</b> ist ein kleines bisschen schwerer als gleich viel Wasser. Probier es auch in <b>Salzwasser</b>!',
+    eis: 'Ein <b>Eiswürfel</b> ist ein kleines bisschen leichter als Wasser. Darum schwimmt er, und nur ein kleines Stück schaut heraus. Im <b>Öl</b> ist er etwa genauso schwer wie das Öl.',
     uboot: 'Ein <b>U-Boot</b> hat Tanks. Sind sie voll Luft, schwimmt es oben. Lässt es Wasser hinein, wird es schwerer und taucht. Ist es genau so schwer wie das Wasser, das es verdrängt, <b>schwebt</b> es.',
     knetkugel: 'Eine <b>Kugel aus Knete</b> geht unter. Forme sie zum Boot! Es bleibt dieselbe Knete.',
     knetboot: 'Dieselbe Knete, nur als <b>Boot</b>: Innen ist jetzt Luft. Das Boot <b>verdrängt</b> viel mehr Wasser und schwimmt. So schwimmen auch Schiffe aus Stahl.',
@@ -46,6 +47,7 @@
   };
   const TANK = {
     wasser: 'Im Becken ist <b>Wasser</b>.',
+    salzleicht: 'Im Becken ist Wasser mit <b>wenig Salz</b>. Es ist ein kleines bisschen <b>schwerer</b> als Wasser und trägt etwas besser.',
     salzwasser: 'Im Becken ist <b>Salzwasser</b>. Darin ist viel Salz gelöst. Es ist <b>schwerer</b> als Wasser und trägt darum besser. Im Toten Meer kann man sogar auf dem Wasser liegen.',
     oel: 'Im Becken ist <b>Öl</b>. Öl ist <b>leichter</b> als Wasser und trägt schlechter: Die Dinge tauchen tiefer ein.',
   };
@@ -83,6 +85,11 @@
       ctx.beginPath(); ctx.ellipse(13, -30, 9, 4.5, -0.4, 0, TAU); shape('#5cae4a');
       ctx.beginPath(); ctx.ellipse(0, 0, 33, 31, 0, 0, TAU); shape('#d8433a', '#f07a62');
       ctx.beginPath(); ctx.ellipse(-12, -11, 7, 10, -0.5, 0, TAU); shape('rgba(255,255,255,0.28)');
+    } else if (o.kind === 'eis') {
+      ctx.beginPath(); ctx.roundRect(-28, -28, 56, 56, 8); shape('rgba(190, 232, 255, 0.85)', '#eafaff');
+      ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(-4, -20); ctx.lineTo(-20, -4); ctx.closePath(); shape('rgba(255,255,255,0.55)');
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(6, 4); ctx.lineTo(18, 16); ctx.moveTo(10, -8); ctx.lineTo(20, -2); ctx.stroke();
     } else if (o.kind === 'ei') {
       ctx.beginPath(); ctx.ellipse(0, 0, 22, 29, 0, 0, TAU); shape('#f3e6cf', '#fff8ec');
       ctx.beginPath(); ctx.ellipse(-7, -11, 5, 8, -0.3, 0, TAU); shape('rgba(255,255,255,0.5)');
@@ -213,7 +220,8 @@
 
     function actions(o) {
       if (o === tank) {
-        return Object.entries(B.FLUIDS).map(([id, f]) => ({
+        const only = rd.active && rd.active.def.fluids;
+        return Object.entries(B.FLUIDS).filter(([id]) => !only || only.includes(id)).map(([id, f]) => ({
           id: 'fl-' + id, icon: '●', label: f.title + ' einfüllen', short: f.title, color: f.color, on: tank.fluid === id,
           run: () => { tank.fluid = id; for (const x of items) x.vy = 0; refresh(); },
         }));
@@ -433,6 +441,14 @@
       for (let y = tank.bottom - 20, i = 1; y > tank.top + 4; y -= 20, i++) { ctx.beginPath(); ctx.moveTo(R - (i % 5 ? 8 : 16), y); ctx.lineTo(R, y); ctx.stroke(); }
       ctx.fillStyle = 'rgba(255, 226, 160, 0.9)'; ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       ctx.fillText('Anfang', L - WALL - 4, start - 3);
+      /* Rätsel mit Markierung: so hoch soll der Pegel steigen */
+      const goal = rd.active && rd.active.built && rd.active.built.mark;
+      if (goal) {
+        const my = start - goal / tank.width;
+        ctx.strokeStyle = '#ff6b6b'; ctx.fillStyle = '#ff9a9a'; ctx.lineWidth = 3; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(L - WALL - 26, my); ctx.lineTo(R + WALL + 8, my); ctx.stroke();
+        ctx.fillText('Ziel', L - WALL - 4, my - 3);
+      }
       if (start - surface > 1) {
         ctx.strokeStyle = '#ffc34d'; ctx.fillStyle = '#ffc34d'; ctx.lineWidth = 3;
         const x = R + WALL + 16;

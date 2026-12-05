@@ -190,22 +190,27 @@
   /* ---------- Beobachten (für die Rätsel) ----------
      watch zählt mit, was auf der Werkbank passiert: Zeit, höchstes Tempo auf der Rampe,
      wie lange ein Ding still auf der Rampe liegt, Fallzeiten von Kugel und Feder. */
-  function newWatch() { return { t: 0, rampMax: 0, rest: 0, falls: {} }; }
+  function newWatch() { return { t: 0, rampMax: 0, rampMoon: 0, rest: 0, falls: {} }; }
   function watch(b, dt, held) {
     const ob = b.ob;
     ob.t += dt;
     let rest = 0;
     for (const o of b.items) {
-      if (o === held) { o.fa = null; o.restT = 0; continue; }
+      if (o === held) { o.fa = null; o.restT = 0; o.was = false; o.arr = null; continue; }
       const v = Math.hypot(o.vx, o.vy);
-      if (o.contact === 'rampe') ob.rampMax = Math.max(ob.rampMax, v);
+      if (o.contact === 'rampe') {
+        ob.rampMax = Math.max(ob.rampMax, v);
+        if (b.world.planet === 'mond') ob.rampMoon = Math.max(ob.rampMoon, v);
+        o.was = true;
+      } else if (o.contact === 'boden' && o.was && o.arr == null) o.arr = ob.t;   /* von der Rampe unten angekommen */
       o.restT = o.contact === 'rampe' && o.still ? (o.restT || 0) + dt : 0;
       rest = Math.max(rest, o.restT);
       if (!o.contact) {
-        if (o.fa == null) { o.fa = ob.t; o.fy = o.y; }
+        if (o.fa == null) { o.fa = ob.t; o.fy = o.y; o.f0 = o.vy; }
       } else if (o.fa != null) {
         const drop = o.y - o.fy;
-        if (drop >= 100) ob.falls[o.kind] = { dur: ob.t - o.fa, drop, planet: b.world.planet };
+        /* nur echte Fälle zählen, keine Sprünge nach oben (Rückprall) */
+        if (drop >= 100 && o.f0 > -40) ob.falls[o.kind] = { dur: ob.t - o.fa, drop, planet: b.world.planet, mass: o.mass || 'mittel' };
         o.fa = null;
       }
     }

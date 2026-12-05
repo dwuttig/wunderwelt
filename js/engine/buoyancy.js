@@ -11,6 +11,7 @@
 
   const FLUIDS = {
     wasser: { title: 'Wasser', density: 1.0, color: '#4aa8e8' },
+    salzleicht: { title: 'Wenig Salz', density: 1.08, color: '#6ec0e8' },
     salzwasser: { title: 'Salzwasser', density: 1.2, color: '#5fd0c4' },
     oel: { title: 'Öl', density: 0.92, color: '#e8c24a' },
   };
@@ -25,6 +26,7 @@
     kork: { title: 'Korken', group: 'Leicht', w: 40, h: 54, density: 0.24, width: rect(40) },
     holz: { title: 'Holzklotz', group: 'Leicht', w: 96, h: 52, density: 0.5, width: rect(96) },
     apfel: { title: 'Apfel', group: 'Leicht', w: 66, h: 62, density: 0.8, width: ellipse(66, 62) },
+    eis: { title: 'Eiswürfel', group: 'Knapp', w: 56, h: 56, density: 0.92, width: rect(56) },
     ei: { title: 'Ei', group: 'Knapp', w: 44, h: 58, density: 1.08, width: ellipse(44, 58) },
     uboot: { title: 'U-Boot', group: 'Knapp', w: 112, h: 42, width: ellipse(112, 42), tanks: { leer: 0.85, halb: 1.0, voll: 1.15 } },
     knetboot: { title: 'Knete als Boot', group: 'Knete', w: 140, h: 44, width: trapez(140, 100, 44) },
