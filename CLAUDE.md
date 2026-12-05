@@ -120,6 +120,7 @@ Stufen 6–15 bringen **Hindernisse und neue Teile**: `wand` (Mauer, verschluckt
 `make` zusätzlich `walls` (feste Mauern, Helfer `wall(x, y, len, angle)`) und `targets` mit festem Ort
 (`{ want, x, y, angle, len, need? }`; `need` = so viele Strahlen müssen das Ziel treffen).
 Ziele aus `wants` werden wie bisher aus der Musterlösung berechnet.
+Das Lichtlabor nutzt `lock: true` in `WW.lab.riddles`: wählbar sind nur gelöste Stufen und die erste ungelöste, spätere sind gesperrt (🔒). Ohne `lock` sind wie bisher alle Stufen frei wählbar.
 
 ## Rätselmodus (für alle Labore)
 
