@@ -220,6 +220,8 @@
         levelBtns.forEach((b, i) => {
           b.classList.toggle('on', i === a.index);
           b.classList.toggle('done', solved.has(levels[i].id));
+          /* Handy: Die Nummernleiste ist eine Zeile zum Wischen, die aktive Nummer soll sichtbar sein */
+          if (i === a.index && b.scrollIntoView && b.offsetParent) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         });
       },
       start(i) {
