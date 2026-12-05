@@ -297,6 +297,8 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
 .levels button { min-width: 46px; padding: 6px 12px; }
 .levels button.on { background: color-mix(in srgb, var(--amber) 28%, transparent); border-color: var(--amber); }
 .levels button.done::after { content: " ⭐"; font-size: 13px; }
+.levels button.locked { opacity: .4; cursor: not-allowed; }
+.levels button.locked::after { content: " 🔒"; font-size: 12px; }
 .labbar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 18px; }
 .labbar .about { flex: 1 1 320px; }
 .labbar h2 { font-size: 21px; font-weight: 650; line-height: 1.2; }
