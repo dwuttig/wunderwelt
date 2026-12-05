@@ -182,21 +182,14 @@
        check(a)        nach jeder Änderung: { done, ok?, total?, note?, status? }
                        status = fertiger Meldungstext, sonst „Getroffen ok von total“ + note
        win             Standard-Erfolgssatz;  samples: längste Statustexte (für die Höhe der Leiste)
-       lock            true: wählbar sind nur gelöste Stufen und die erste ungelöste (Lichtlabor)
      Ergebnis rd: el (in die Leiste legen), modeBtn, active (null = frei), solved, hintShown,
        start(i), free(), judge(), refresh(), limit(teil), full(teil, anzahl), measure(tall),
        speak() (Teile zum Vorlesen). */
-  function riddles({ h, id, levels, bench, about, refresh, load, free, check, win = WIN, samples = [], lock = false }) {
+  function riddles({ h, id, levels, bench, about, refresh, load, free, check, win = WIN, samples = [] }) {
     const SAVE = 'wunderwelt-' + id + '-raetsel';
     const read = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || []; } catch (e) { return []; } };
     const solved = new Set(read());
     const rd = { active: null, hintShown: false, solved };
-    /* Mit lock: gelöste Stufen und die erste ungelöste sind offen, alle späteren gesperrt */
-    const open = (i) => {
-      if (!lock) return true;
-      const first = levels.findIndex((l) => !solved.has(l.id));
-      return i <= (first < 0 ? levels.length : first) || solved.has(levels[i].id);
-    };
 
     const rTitle = h('h2', {});
     const rText = h('p', {});
@@ -204,14 +197,6 @@
     const hintBtn = h('button', { class: 'ghost', onclick: () => { rd.hintShown = true; refresh(); } }, '💡 Tipp');
     const nextBtn = h('button', { class: 'primary', onclick: () => rd.start(rd.active.index + 1) }, 'Nächstes Rätsel ➜');
     const levelBtns = levels.map((l, i) => h('button', { class: 'ghost', title: l.title, 'aria-label': 'Rätsel ' + (i + 1) + ': ' + l.title, onclick: () => rd.start(i) }, String(i + 1)));
-    /* gesperrte Stufen: abgeblendet, nicht antippbar */
-    const lockLevels = () => levelBtns.forEach((b, i) => {
-      const o = open(i);
-      b.disabled = !o;
-      b.classList.toggle('locked', !o);
-      b.title = o ? levels[i].title : 'Noch gesperrt';
-      b.setAttribute('aria-label', o ? 'Rätsel ' + (i + 1) + ': ' + levels[i].title : 'Rätsel ' + (i + 1) + ' ist noch gesperrt');
-    });
     const el = h('div', { class: 'riddle', hidden: true },
       h('div', { class: 'levels', role: 'group', 'aria-label': 'Rätsel wählen' }, ...levelBtns),
       h('div', { class: 'task' }, rTitle, rText, rStatus),
@@ -236,11 +221,10 @@
           b.classList.toggle('on', i === a.index);
           b.classList.toggle('done', solved.has(levels[i].id));
         });
-        if (lock) lockLevels();
       },
       start(i) {
         const def = levels[i];
-        if (!def || !open(i)) return;
+        if (!def) return;
         rd.active = { index: i, def, built: null, won: false, last: i === levels.length - 1 };
         rd.hintShown = false;
         nextBtn.hidden = true;
@@ -269,7 +253,6 @@
         nextBtn.hidden = !a.won || a.last;
         bench.classList.toggle('won', a.won);
         levelBtns[a.index].classList.toggle('done', solved.has(a.def.id));
-        if (lock) lockLevels();
       },
       /* Inventar im Rätsel: erlaubte Anzahl eines Teils (null = frei, alles erlaubt) */
       limit: (kind) => (rd.active ? rd.active.def.allowed[kind] || 0 : null),

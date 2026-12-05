@@ -276,7 +276,7 @@
     const about = h('div', { class: 'about' }, title, text);
     /* Rätselmodus (gemeinsamer Baustein js/lab.js); rd.active = { index, def, built, won } oder null (frei) */
     const rd = WW.lab.riddles({
-      h, id: 'lichtlabor', levels: WW.puzzles.LEVELS, bench, about, lock: true,
+      h, id: 'lichtlabor', levels: WW.puzzles.LEVELS, bench, about,
       win: '⭐ Geschafft! Jedes Ziel bekommt sein Licht.',
       samples: ['Getroffen: <b>3</b> von <b>6</b>. Ein Ziel bekommt noch die <b>falsche Farbe</b>.'],
       refresh: () => refresh(),
