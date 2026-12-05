@@ -136,7 +136,8 @@ if (WW.optics) {
   expect('Ziel mit need wartet auf alle Strahlen', O.trace([lamp({ bundle: true }), need], box).targets.get(need) === 'offen' && O.trace([lamp({ bundle: true }), one], box).targets.get(one) === 'ok');
   /* Rätsel: Musterlösung löst, leere Werkbank nicht, kleine Fehler sind erlaubt */
   if (WW.puzzles) {
-    for (const [W, H] of [[700, 480], [1000, 600], [1400, 800]]) {
+    /* auch Handy-Hochformat: Breite 700 (Mindestmaß), dafür deutlich höher */
+    for (const [W, H] of [[700, 480], [700, 640], [700, 900], [1000, 600], [1400, 800]]) {
       for (const def of WW.puzzles.LEVELS) {
         const b = WW.puzzles.build(def, W, H), name = `Rätsel ${def.id} (${W}×${H})`;
         const ok = (objs) => WW.puzzles.solved(O.trace([b.lamp, ...b.walls, ...b.targets, ...objs], [0, 0, W, H]), b.targets);
