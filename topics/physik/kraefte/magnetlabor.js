@@ -72,7 +72,7 @@
   /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen-texte.js) */
   if (WW.speech) {
     WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(MESSAGE), Object.values(WW.magnet.KINDS).map((k) => k.title),
-      WW.lab.riddleTexts(WW.magnet.LEVELS));
+      WW.lab.riddleTexts(WW.magnet.LEVELS, { maxTotal: 3 }));
   }
 
   /* ---------- Zeichnen ---------- */

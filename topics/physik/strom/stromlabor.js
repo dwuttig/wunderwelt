@@ -31,6 +31,8 @@
     spule: 'Ein <b>Elektromagnet</b> ist ein Eisennagel mit einer <b>Spule</b> aus Draht darum. Fließt Strom hindurch, wird er zum <b>Magneten</b> mit Nordpol (N) und Südpol (S). Im <b>Magnetlabor</b> kannst du ausprobieren, was er anzieht.',
     klammer: 'Eine <b>Büroklammer</b> besteht aus Metall. Metall ist ein <b>Leiter</b>: Der Strom kommt durch.',
     gummi: 'Gummi ist ein <b>Nichtleiter</b>: Der Strom kommt nicht durch. Darum sind Kabel mit Gummi umhüllt.',
+    muenze: 'Eine <b>Münze</b> besteht aus Metall. Metall ist ein <b>Leiter</b>: Der Strom kommt durch.',
+    holz: '<b>Holz</b> ist ein <b>Nichtleiter</b>: Der Strom kommt nicht durch.',
     kabel: 'Ein <b>Kabel</b> leitet den Strom von einem Anschlusspunkt zum anderen. Zieh sein Ende woanders hin, oder räume es weg.',
   };
   const NAMES = { leer: 'Stromlabor', kabel: 'Kabel' };
@@ -40,12 +42,13 @@
     offen: 'Der Kreis ist noch <b>offen</b>: Der Strom braucht einen Weg im Kreis zurück zur Batterie, vom <b>Plus</b> zum <b>Minus</b>.',
     schalter: 'Der <b>Schalter</b> ist aus. Der Weg ist unterbrochen. Tippe den Schalter an!',
     gummi: '<b>Radiergummi</b> ist ein Nichtleiter. Der Strom kommt nicht durch.',
-    gegeneinander: 'Die Batterien schieben <b>gegeneinander</b>. Dreh eine um, dann ziehen sie zusammen.',
+    holz: '<b>Holz</b> ist ein Nichtleiter. Der Strom kommt nicht durch.',
+    gegeneinander: 'Die Batterien schieben <b>gegeneinander</b>. Schließ eine <b>andersherum</b> an, dann ziehen sie zusammen.',
     fliesst: 'Der Kreis ist <b>geschlossen</b>: Der Strom fließt!',
     schwach: ' Mehrere Teile teilen sich den Strom, darum leuchtet die Lampe schwächer.',
     langsam: ' Mehrere Teile teilen sich den Strom, darum dreht sich der Ventilator langsamer.',
     stark: ' Mit mehr Batterien leuchtet die Lampe heller.',
-    magnet: ' Der <b>Elektromagnet</b> ist jetzt ein Magnet. Dreh die Batterie um, dann tauschen Nordpol und Südpol die Plätze.',
+    magnet: ' Der <b>Elektromagnet</b> ist jetzt ein Magnet. Tausch die zwei Kabel am Magneten, dann tauschen Nordpol und Südpol die Plätze.',
     kurz: 'Ein Kreis nur aus Kabeln ist ein <b>Kurzschluss</b>. Das ist gefährlich! Bau immer eine Lampe ein.',
   };
   /* Für die vorab aufgenommene Vorlesestimme (tools/vorlesen.js) */
@@ -96,7 +99,7 @@
     ctx.translate(p.x, p.y);
     ctx.rotate(((p.rot || 0) % 4) * Math.PI / 2);
     ctx.lineJoin = ctx.lineCap = 'round';
-    ctx.strokeStyle = live ? LIVE : (p.kind === 'klammer' ? '#c9d3dd' : WIRE); ctx.lineWidth = 5.5;
+    ctx.strokeStyle = live ? LIVE : ((p.kind === 'klammer' || p.kind === 'muenze') ? '#c9d3dd' : WIRE); ctx.lineWidth = 5.5;
     ctx.beginPath(); ctx.moveTo(-C.REACH, 0); ctx.lineTo(C.REACH, 0); ctx.stroke();
     if (p.kind === 'batterie') {
       /* Minus links, Plus rechts */
@@ -156,6 +159,16 @@
       ctx.fillStyle = '#ee8fa8'; ctx.strokeStyle = '#ffd0dc'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.roundRect(-30, -18, 60, 36, 9); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#5a6c9a'; ctx.beginPath(); ctx.roundRect(12, -18, 18, 36, [0, 9, 9, 0]); ctx.fill();
+    } else if (p.kind === 'muenze') {
+      ctx.fillStyle = '#d9dee4'; ctx.strokeStyle = '#f4f7fa'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 25, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2b84a'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#9a7a22'; ctx.lineWidth = 2; ctx.stroke();
+    } else if (p.kind === 'holz') {
+      ctx.fillStyle = '#b98a54'; ctx.strokeStyle = '#8a6236'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-30, -17, 60, 34, 5); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#8a6236'; ctx.lineWidth = 1.6;
+      for (const y of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(-24, y); ctx.quadraticCurveTo(-4, y - 4, 24, y + 1); ctx.stroke(); }
     } else if (p.kind === 'klammer') {
       ctx.strokeStyle = '#e4ecf4'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.roundRect(-28, -12, 56, 24, 12); ctx.stroke();
@@ -326,7 +339,7 @@
       else if (!wires.length) s = MESSAGE.start;
       else if (!m || m.state === 'offen') s = MESSAGE.offen;
       else if (m.state === 'gegeneinander') s = MESSAGE.gegeneinander;
-      else if (m.state === 'gesperrt') s = m.blockers.some((p) => p.kind === 'schalter') ? MESSAGE.schalter : MESSAGE.gummi;
+      else if (m.state === 'gesperrt') s = m.blockers.some((p) => p.kind === 'schalter') ? MESSAGE.schalter : m.blockers.some((p) => p.kind === 'holz') ? MESSAGE.holz : MESSAGE.gummi;
       else {
         s = MESSAGE.fliesst;
         if (!m.lamps.length) s = MESSAGE.kurz;

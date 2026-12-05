@@ -41,12 +41,13 @@
     sand: { title: 'Sand', group: 'Erde', one: 'soil' },
     erde: { title: 'Blumenerde', group: 'Erde', one: 'soil' },
     lehm: { title: 'Lehm', group: 'Erde', one: 'soil' },
+    duenger: { title: 'Dünger', group: 'Nährstoffe', w: 100, h: 100, levels: { wenig: ['🌱', 'Wenig', 1], viel: ['🧂', 'Viel', 3] }, start: 'wenig' },
     heizung: { title: 'Heizung', group: 'Wärme', w: 100, h: 90, levels: { warm: ['♨', 'Warm', 28], heiss: ['🔥', 'Heiß', 40] }, start: 'warm' },
     eis: { title: 'Eis', group: 'Wärme', w: 90, h: 80, levels: { kuehl: ['❄', 'Kühl', 10], kalt: ['🧊', 'Kalt', 3] }, start: 'kuehl' },
   };
   /* Die Zahlen der Stufen stehen in plant.js (dort rechnet auch das Rätsel damit) */
   for (const [k, vals] of Object.entries(P.VALUES)) for (const [id, v] of Object.entries(vals)) PARTS[k].levels[id][2] = v;
-  const GROUPS = ['Samen', 'Licht', 'Wasser', 'Erde', 'Wärme'];
+  const GROUPS = ['Samen', 'Licht', 'Wasser', 'Erde', 'Nährstoffe', 'Wärme'];
 
   /* ---------- Texte ---------- */
   const INTRO = 'Ziehe <b>Samen</b>, <b>Licht</b>, <b>Wasser</b>, <b>Erde</b> und <b>Wärme</b> aus dem Inventar auf die Werkbank. Dann schiebe den <b>Zeitraffer</b>: Du siehst, wie die Pflanze wächst oder verkümmert.';
@@ -62,6 +63,7 @@
     sand: '<b>Sand</b> ist grob. Das Wasser läuft schnell durch, und es sind kaum Nährstoffe drin.',
     erde: '<b>Blumenerde</b> ist locker und hält Wasser fest. Sie hat viele Nährstoffe aus verrotteten Pflanzen.',
     lehm: '<b>Lehm</b> hält viel Wasser fest. Er ist aber schwer und fest. Die Wurzeln kommen schlecht voran.',
+    duenger: '<b>Dünger</b> enthält Nährstoffe für die Wurzeln. Ein bisschen hilft besonders in magerer Erde. Aber <b>zu viel</b> Dünger „verbrennt“ die Wurzeln.',
     heizung: 'Die <b>Heizung</b> macht es warm. Warm läuft alles in der Pflanze schneller ab. Wird es zu heiß, schadet das den Zellen.',
     eis: 'Mit <b>Eis</b> wird es kalt. Bei Kälte läuft in der Pflanze alles sehr langsam. Samen warten dann einfach ab.',
   };
@@ -91,6 +93,7 @@
     kalt: 'Es ist zu <b>kalt</b>. In der Pflanze läuft alles sehr langsam.',
     heiss: 'Es ist zu <b>heiß</b>. Das schadet den Zellen der Pflanze.',
     sand: 'Im <b>Sand</b> fehlen Nährstoffe, und das Wasser läuft durch.',
+    duengerViel: 'Es ist <b>zu viel Dünger</b> da. Er verbrennt die Wurzeln.',
     lehm: 'Im <b>Lehm</b> kommen die Wurzeln schlecht voran.',
   };
   if (WW.speech) WW.speech.known('Pflanzenlabor', INTRO, Object.values(PARTS).map((p) => p.title), Object.values(INFO), Object.values(STAGE), Object.values(REASON),
@@ -175,6 +178,11 @@
       fillStroke(SOIL_COLOR[kind], mixColor(SOIL_COLOR[kind], 'ffffff', 0.35));
       ctx.fillStyle = mixColor(SOIL_COLOR[kind], kind === 'sand' ? 'ffffff' : '000000', 0.3);
       for (const [x, y] of [[-14, 8], [6, -8], [18, 12], [-2, 16], [-22, 18], [12, -16]]) { ctx.beginPath(); ctx.arc(x, y, kind === 'sand' ? 2 : 3, 0, TAU); ctx.fill(); }
+    } else if (kind === 'duenger') {
+      ctx.beginPath(); ctx.moveTo(-26, -30); ctx.lineTo(26, -30); ctx.lineTo(32, 30); ctx.lineTo(-32, 30); ctx.closePath(); fillStroke('#7aa04a', '#c4e08a');
+      ctx.fillStyle = '#e8f0d0'; ctx.beginPath(); ctx.roundRect(-18, -12, 36, 24, 4); ctx.fill();
+      ctx.fillStyle = '#4a6a2a'; ctx.font = '700 16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NPK', 0, 0);
+      ctx.fillStyle = '#a8c870'; ctx.beginPath(); ctx.moveTo(-26, -30); ctx.lineTo(-20, -38); ctx.lineTo(20, -38); ctx.lineTo(26, -30); ctx.closePath(); ctx.fill();
     } else if (kind === 'heizung') {
       const hot = o.level === 'heiss';
       for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.roundRect(-36 + i * 16, -24, 11, 50, 5); fillStroke(hot ? '#ff6a3a' : '#e89a5a', hot ? '#ffd0a0' : '#ffd8b0'); }
@@ -196,7 +204,7 @@
     const ctx = c.getContext('2d');
     ctx.scale(ratio * size / 120, ratio * size / 120);
     ctx.translate(60, 60);
-    const fit = { sonne: 1.15, lampe: 0.85, kiste: 1.4, kanne: 0.95, heizung: 1.2, eis: 1.4 }[kind] || 1.5;
+    const fit = { sonne: 1.15, lampe: 0.85, kiste: 1.4, kanne: 0.95, duenger: 1.5, heizung: 1.2, eis: 1.4 }[kind] || 1.5;
     if (kind === 'lampe') ctx.translate(0, 18);
     if (kind === 'kanne') ctx.translate(-4, 0);
     ctx.scale(fit, fit);
@@ -373,13 +381,14 @@
         case 'lampe': return [W - 170, 92];
         case 'kiste': return [cx, soilY - G.hmax / 2 + 10];
         case 'kanne': return [cx - potW / 2 - 108, soilY - 54];
+        case 'duenger': return [cx - potW / 2 - 100, floor - 50];
         case 'heizung': case 'eis': return [cx + potW / 2 + 104, floor - 50];
         default: return null;
       }
     }
     const toWorld = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
     function hit(pt) {
-      for (const k of ['kiste', 'sonne', 'lampe', 'kanne', 'heizung', 'eis']) {
+      for (const k of ['kiste', 'sonne', 'lampe', 'kanne', 'duenger', 'heizung', 'eis']) {
         if (!state.parts[k]) continue;
         const [x, y] = slot(k), p = PARTS[k];
         if (Math.abs(pt[0] - x) <= p.w / 2 && Math.abs(pt[1] - y) <= p.h / 2) return k;
@@ -459,12 +468,12 @@
     }
 
     function drawParts() {
-      for (const k of ['sonne', 'lampe', 'kanne', 'heizung', 'eis']) {
+      for (const k of ['sonne', 'lampe', 'kanne', 'duenger', 'heizung', 'eis']) {
         if (!state.parts[k]) continue;
         const [x, y] = slot(k);
         ctx.save(); ctx.translate(x, y);
         if (drag && drag.moved && drag.kind === k) ctx.translate(drag.at[0] - x, drag.at[1] - y);
-        const f = { sonne: 1.5, lampe: 1.2, kanne: 1.3, heizung: 1.3, eis: 1.4 }[k];
+        const f = { sonne: 1.5, lampe: 1.2, kanne: 1.3, duenger: 1.1, heizung: 1.3, eis: 1.4 }[k];
         ctx.scale(f, f);
         drawPart(ctx, k, { level: state.parts[k], time, pour: k === 'kanne' });
         ctx.restore();
@@ -495,6 +504,10 @@
       const grain = c.soil === 'sand' ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.28)';
       ctx.fillStyle = grain;
       for (const [a, b, s] of GRAINS) { ctx.beginPath(); ctx.arc(L + 6 + a * (potW - 12), soilY + 6 + b * (floor - soilY - 12), c.soil === 'sand' ? 1.8 + s * 1.2 : 2 + s * 3, 0, TAU); ctx.fill(); }
+      if (c.dung > 0) { /* Düngerkörner auf der Erde */
+        ctx.fillStyle = c.dung > 1.5 ? '#f4f0e0' : '#9ed06a';
+        for (let i = 0; i < (c.dung > 1.5 ? 40 : 14); i++) { const [a, b] = GRAINS[i * 7 % GRAINS.length]; ctx.beginPath(); ctx.arc(L + 6 + a * (potW - 12), soilY + 3 + b * 14, 2.4, 0, TAU); ctx.fill(); }
+      }
       if (wetness(r) > 1.8) { /* Staunässe: Wasser steht unten im Topf */
         const hh = Math.min(48, (wetness(r) - 1.5) * 34);
         ctx.fillStyle = 'rgba(70, 150, 230, 0.55)'; ctx.fillRect(L, floor - hh, potW, hh);

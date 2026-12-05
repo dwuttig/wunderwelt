@@ -40,13 +40,20 @@
   /* Licht: von dunkel bis hell */
   const lightCurve = (l) => curve([[0, 0], [0.3, 0.3], [0.5, 0.55], [1, 1]], l);
 
+  /* Nährstoffe: Erde plus Dünger. Etwas Dünger hilft (bis 1,3), zu viel „verbrennt“ die Wurzeln. */
+  const OVERDOSE = 1.5;
+  function foodOf(soilId, dose) {
+    const food = (SOILS[soilId] || SOILS.erde).food;
+    return dose > OVERDOSE ? food * 0.25 : food + 0.3 * (dose || 0);
+  }
+
   function factors(c) {
     const soil = SOILS[c.soil] || SOILS.erde;
     return {
       L: lightCurve(c.light),
       W: waterCurve(c.water * soil.water),
       T: heatCurve(c.temp),
-      S: soil.food,
+      S: foodOf(c.soil, c.dung),
     };
   }
 
@@ -135,6 +142,7 @@
       if (w === 'L') return 'schatten';
       if (w === 'W') return c.water * (SOILS[c.soil] || SOILS.erde).water > 1 ? 'nass' : 'trocken';
       if (w === 'T') return c.temp > 22 ? 'heiss' : 'kalt';
+      if (c.dung > OVERDOSE) return 'duengerViel';
       return c.soil === 'sand' ? 'sand' : 'lehm';
     }
     return 'ok';
@@ -143,7 +151,7 @@
   /* Werte der Stufen der Teile (Licht 0–1, Wasser als Gießmenge, Wärme in °C) */
   const VALUES = {
     sonne: { schattig: 0.5, hell: 1 }, lampe: { schwach: 0.3, hell: 0.75 },
-    kanne: { wenig: 0.5, genug: 1, viel: 2.5 }, heizung: { warm: 28, heiss: 40 }, eis: { kuehl: 10, kalt: 3 },
+    kanne: { wenig: 0.5, genug: 1, viel: 2.5 }, duenger: { wenig: 1, viel: 3 }, heizung: { warm: 28, heiss: 40 }, eis: { kuehl: 10, kalt: 3 },
   };
   /* Bedingungen aus dem Zustand der Werkbank { seed, soil, parts: { teil: stufe } } */
   function cond(state) {
@@ -153,6 +161,7 @@
       seed: state.seed, soil: state.soil,
       light: p.kiste ? 0 : Math.min(1, lv('sonne') + lv('lampe')),
       water: lv('kanne'),
+      dung: lv('duenger'),
       temp: warm ? lv(warm) : 20,
     };
   }
