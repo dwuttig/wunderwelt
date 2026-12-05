@@ -13,7 +13,7 @@ muss per Doppelklick (file://) und offline funktionieren. Deshalb klassische
 - `js/app.js` – Seiten und Navigation (`#/bereich/thema/unterthema/schritt`)
 - `topics/<bereich>/<thema>/` – `thema.js` plus eine Datei je Unterthema
 
-Bereichs-IDs: `biologie`, `physik`, `chemie`, `mathematik`, `astronomie`, `erdkunde`.
+Bereichs-IDs: `biologie`, `physik`, `chemie`, `mathematik`, `astronomie`, `erdkunde`, `sachkunde`.
 
 ## Neues Thema hinzufügen
 
@@ -244,6 +244,15 @@ sondern ein Schlussbild, das etwas erklärt. In Gruppen (`F.group`) ist die Dreh
 Top-Level-Knoten entgegengesetzt. Kacheln (`art`, `thumb`) bleiben 3D. `tools/check.js` zeichnet 2D-Szenen
 20 s lang mit einem Prüf-Zeichenstift. Die Bausteine in `WW.models.math` zeichnen bei `scene.flat` automatisch 2D.
 Bleiben 3D: Planeten, Tag und Nacht, Mondphasen, Formen und Körper, Viren, Bakterien, Herz, Verdauung (Drehen/Raum wichtig).
+
+## Sachkunde (Klasse 2–3, Lehrplan Sachunterricht Sachsen)
+
+`topics/sachkunde/`: vier Themen nach den Lernbereichen (Körper, Pflanzen und Tiere, Natur erforschen,
+Schulweg und Heimat). Einfache Bilderfolgen mit `WW.sach.pic([...])` (steht in `thema.js`: Emoji, Kästen,
+Pfeile, Wellen, Füllröhren; Beschreibung im Kopf). `natur-erforschen.js` legt schon vorhandene Entdeckungen
+anderer Bereiche (Wasser, Luft, Licht, Schall, Pflanzen …) nur als Verweis (`alias`) unter Sachkunde ab.
+Noch offen: Zusammen leben und lernen, Kartoffel und Stärke, Wiese als Lebensgemeinschaft, Sinne-Experimente,
+Landkreis-Karte, früher und heute.
 
 ## Texte
 
