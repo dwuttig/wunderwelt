@@ -33,6 +33,7 @@
     saft: '<b>Himbeersaft</b> ist rot und schmeckt fruchtig. Er hat ein bisschen Fruchtsäure, aber nur wenig.',
     essig: '<b>Essig</b> enthält eine <b>Säure</b>. Man schmeckt sie: sauer! Mit Rotkohlsaft wird er rosa bis rot.',
     zitrone: '<b>Zitronensaft</b> ist eine <b>Säure</b> und schmeckt sehr sauer.',
+    seife: '<b>Seife</b> (Spülmittel) macht Wasser „glitschig“. Sie kann Gasblasen einfangen und festhalten. So entsteht <b>Schaum</b>.',
     oel: '<b>Öl</b> mischt sich nicht mit Wasser. Es ist leichter und schwimmt oben.',
     natron: '<b>Natron</b> ist ein weißes Pulver aus der Küche. In Flüssigkeit gelöst ist es eine schwache <b>Base</b>. Eine Base ist so etwas wie das Gegenteil einer Säure.',
     salz: '<b>Salz</b> löst sich in Wasser auf. Man sieht es nicht mehr, aber es ist noch da.',
@@ -50,7 +51,7 @@
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
   const rgba = (c, a = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
-  const EMOJI = { wasser: '💧', saft: '🍓', zitrone: '🍋', oel: '🌻' };
+  const EMOJI = { wasser: '💧', saft: '🍓', zitrone: '🍋', seife: '🫧', oel: '🌻' };
 
   function drawItem(ctx, id) {
     const s = M.SUBS[id];
@@ -112,7 +113,7 @@
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const glasses = NAMES.map((name, i) => ({
       name, n: i + 1, x: 0, cont: {}, last: null, fizz: 0, stir: 0, spoon: 0, pour: null, bub: [],
-      s: { aq: 0, oil: 0, sedN: 0, sedS: 0, col: [96, 184, 240], alpha: 0.3 },
+      s: { aq: 0, oil: 0, foam: 0, sedN: 0, sedS: 0, col: [96, 184, 240], alpha: 0.3 },
     }));
     let floor = 0, selected = null, view = [0, 0, 1, 1], scale = 1, started = false, notice = null;
 
@@ -310,6 +311,7 @@
       const x = g.x, bot = floor - 2, inner = bot - 6;
       const k = 1 - Math.exp(-dt * 5);
       g.s.aq = lerp(g.s.aq, a.V, k); g.s.oil = lerp(g.s.oil, a.oil, k);
+      g.s.foam = lerp(g.s.foam, a.foam, 1 - Math.exp(-dt * (a.foam > g.s.foam ? 1.6 : 6)));
       g.s.sedN = lerp(g.s.sedN, a.sedNatron, k); g.s.sedS = lerp(g.s.sedS, a.sedSalz, k);
       g.s.col = g.s.col.map((v, i) => lerp(v, a.color[i], k)); g.s.alpha = lerp(g.s.alpha, a.alpha, k);
       const emu = a.V > 0 ? Math.min(1, g.stir / 3.5) : 0;
@@ -398,6 +400,37 @@
         }
       }
       ctx.restore();
+
+      /* Schaum: steht auf der Flüssigkeit, wächst nach oben und quillt über den Rand */
+      if (g.s.foam > 0.03 && g.s.aq > 0.1) {
+        const top = floor - GH, base = oilH > 0.5 ? oilTop : aqTop, fh = g.s.foam * UNIT, bumpy = (i, j) => Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
+        ctx.save();
+        ctx.lineWidth = 1.2;
+        for (let j = 0, rows = Math.ceil(fh / 6); j <= rows; j++) {
+          const y = base - Math.min(fh, j * 6) + 2;
+          const reach = y >= top ? halfWidth(y) : GW / 2 + Math.min(10, (top - y) * 0.25);
+          for (let i = 0, n = Math.ceil(reach * 2 / 12); i < n; i++) {
+            const r = 5 + bumpy(i, j) * 5, px = x - reach + r + (i + (j % 2) * 0.5) * (reach * 2 - 2 * r) / Math.max(1, n - 1) + Math.sin(time * 1.3 + i * 2 + j) * (calm ? 0 : 0.8);
+            if (px > x + reach - r + 1) continue;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'; ctx.strokeStyle = 'rgba(190, 214, 245, 0.8)';
+            ctx.beginPath(); ctx.arc(px, y - (j === rows ? 2 : 0), r, 0, TAU); ctx.fill(); ctx.stroke();
+          }
+        }
+        /* Überlauf: Schaum rutscht außen am Glas hinunter */
+        const over = top - (base - fh);
+        if (over > 4) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'; ctx.strokeStyle = 'rgba(190, 214, 245, 0.8)';
+          for (const side of [-1, 1]) {
+            for (let i = 0; i < 4; i++) {
+              const len = Math.min(70, over * (0.8 + 0.5 * bumpy(i, side))), cx = x + side * (GW / 2 + 5 + (i % 2) * 3);
+              for (let d = 0; d <= len; d += 9) {
+                ctx.beginPath(); ctx.arc(cx, top + 4 + d * (0.55 + 0.1 * i), 5.5 - d / 25, 0, TAU); ctx.fill(); ctx.stroke();
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
 
       /* Glaswand */
       ctx.save();

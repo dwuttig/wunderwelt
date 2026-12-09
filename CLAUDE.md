@@ -97,9 +97,9 @@ dem Zeitraffer-Regler (0–30 Tage) wächst die Pflanze oder verkümmert. Rechnu
 vom Samen bis zum Tag), in `tools/check.js` geprüft. Texte sind feste Sätze und mit
 `WW.speech.known` angemeldet.
 Siebtes Beispiel: Chemie › Stoffe › Mischlabor (`topics/chemie/stoffe/mischlabor.js`):
-drei Gläser, Haushaltsstoffe (Wasser, Saft, Essig, Zitronensaft, Öl, Natron, Salz,
+drei Gläser, Haushaltsstoffe (Wasser, Saft, Essig, Zitronensaft, Seife, Öl, Natron, Salz,
 Rotkohlsaft) per Ziehen oder Antippen portionsweise einfüllen. Sichtbar werden
-Färbung, Sprudeln (Natron + Säure), Ölschicht, gelöstes Salz und Bodensatz sowie
+Färbung, Sprudeln (Natron + Säure), Schaum (mit Seife, kann überquellen), Ölschicht, gelöstes Salz und Bodensatz sowie
 die Rotkohl-Farbskala sauer/neutral/Base. Rechnung in `js/engine/mixing.js`
 (alle Sätze zum Glas stehen vorformuliert in `WW.mixing.MSG`, damit sie vertont
 werden können), in `tools/check.js` geprüft. Nur harmlose Stoffe, mit Hinweis, zu

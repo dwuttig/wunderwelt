@@ -6,7 +6,9 @@
    - Natron (Base) und Säure (Essig, Zitrone, ein wenig im Saft) neutralisieren sich
      und sprudeln dabei (Kohlenstoffdioxid).
    - Rotkohlsaft färbt sich je nach pH-Wert: sauer rot, neutral violett, Base blau.
-   - Salz löst sich bis zu einer Grenze und liegt sonst am Boden. */
+   - Salz löst sich bis zu einer Grenze und liegt sonst am Boden.
+   - Seife (Spülmittel) fängt das entstehende Gas in winzigen Blasen ein: Es gibt Schaum,
+     der oben auf der Flüssigkeit steht und über den Glasrand quellen kann. */
 (function (WW) {
   'use strict';
 
@@ -15,6 +17,7 @@
   const SOLVE_NATRON = 0.6;  /* gelöstes Natron je Portion Flüssigkeit */
   const SOLVE_SALT = 1.2;    /* gelöstes Salz je Portion Flüssigkeit */
   const BASE = 1.2;    /* Stärke einer Portion Natron als Base */
+  const FOAM_MAX = 5;  /* so viele Portionen hoch wird der Schaum höchstens */
 
   /* acid: Säure je Portion; tint: wie stark der Stoff färbt; color: seine Farbe (rgb) */
   const SUBS = {
@@ -22,6 +25,7 @@
     saft: { title: 'Himbeersaft', group: 'Flüssigkeiten', kind: 'fluid', color: [214, 36, 64], tint: 1, acid: 0.5 },
     essig: { title: 'Essig', group: 'Flüssigkeiten', kind: 'fluid', color: [238, 222, 160], tint: 0.15, acid: 1 },
     zitrone: { title: 'Zitronensaft', group: 'Flüssigkeiten', kind: 'fluid', color: [242, 226, 96], tint: 0.4, acid: 1.4 },
+    seife: { title: 'Seife', group: 'Flüssigkeiten', kind: 'fluid', color: [150, 226, 176], tint: 0.25 },
     oel: { title: 'Öl', group: 'Flüssigkeiten', kind: 'oil', color: [236, 190, 40], tint: 1 },
     natron: { title: 'Natron', group: 'Pulver', kind: 'powder', color: [244, 244, 240] },
     salz: { title: 'Salz', group: 'Pulver', kind: 'powder', color: [250, 250, 255] },
@@ -81,6 +85,9 @@
       else ph = 7 + 1.4 * Math.min(1, Math.sqrt(conc * 4));
     }
     const kohl = count(g, 'kohl');
+    /* Schaum: Gas aus der Reaktion, von der Seife eingefangen (zwei Portionen Seife reichen für den meisten Schaum) */
+    const soap = V > 0 ? count(g, 'seife') : 0;
+    const foam = Math.min(FOAM_MAX, reacted * 1.4 * Math.min(soap, 2));
 
     /* Farbe der Flüssigkeit: Mittel der färbenden Stoffe; der Anzeiger zeigt die pH-Farbe */
     let color = [96, 184, 240], alpha = 0.3;
@@ -97,7 +104,7 @@
       alpha = Math.min(0.9, 0.3 + 1.1 * tint / V);
     }
     return {
-      V, oil, acid, reacted, acidLeft, ph, kohl, natron, salz, color, alpha,
+      V, oil, acid, reacted, acidLeft, ph, kohl, natron, salz, color, alpha, soap, foam,
       baseLeft, natronSolved, saltSolved,
       sedNatron: Math.max(0, natronLeft - natronSolved),
       sedSalz: Math.max(0, salz - saltSolved),
@@ -125,6 +132,9 @@
     natronBoden: 'Natron löst sich nur begrenzt. Der Rest liegt am Boden.',
     natronLoest: 'Das Natron hat sich in der Flüssigkeit <b>gelöst</b>.',
     natronTrocken: 'Ohne Flüssigkeit passiert mit dem Natron nichts. Es bleibt ein trockenes Pulver.',
+    schaum: 'Es schäumt! Die <b>Seife</b> fängt das Gas in winzigen Blasen ein. So entsteht fester <b>Schaum</b>.',
+    schaumRand: 'Der Schaum quillt über den Glasrand!',
+    seifeRuhig: 'Die <b>Seife</b> mischt sich mit der Flüssigkeit. Schaum gibt es erst, wenn Gasblasen entstehen, zum Beispiel aus Natron und Säure.',
     salzLoest: 'Das Salz hat sich <b>gelöst</b>. Du siehst es nicht mehr, aber es ist noch da.',
     salzBoden: 'So viel Salz löst sich nicht mehr. Der Rest liegt am Boden.',
     salzTrocken: 'Salz löst sich nicht in Öl. Es sinkt nach unten.',
@@ -142,7 +152,9 @@
     const a = analyse(g), out = [];
     const total = Object.values(g.cont).reduce((s, n) => s + n, 0);
     if (!total) return ['leer'];
-    if (fizzing || a.reacted > 0.01) out.push('sprudelt');
+    if ((fizzing || a.reacted > 0.01) && !(a.foam > 0.05)) out.push('sprudelt');
+    if (a.foam > 0.05) out.push(a.V + a.foam > CAP ? 'schaumRand' : 'schaum');
+    else if (a.soap && out.length < 2) out.push('seifeRuhig');
     if (a.reacted > 0.01 || (a.natron && a.V > 0 && a.acid > 0)) out.push(a.acidLeft > 0.02 ? 'saeureRest' : a.baseLeft > 0.02 ? 'baseRest' : 'gleich');
     else if (a.natron && !a.V) out.push('natronTrocken');
     else if (a.natron) out.push(a.sedNatron > 0.01 ? 'natronBoden' : 'natronLoest');
@@ -156,5 +168,5 @@
     return out.slice(0, 4);
   }
 
-  WW.mixing = { CAP, POWDER, SUBS, SCALE, PH_MIN, PH_MAX, MSG, indicator, canAdd, analyse, add, describe };
+  WW.mixing = { CAP, FOAM_MAX, POWDER, SUBS, SCALE, PH_MIN, PH_MAX, MSG, indicator, canAdd, analyse, add, describe };
 })(window.WW);

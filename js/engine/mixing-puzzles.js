@@ -4,7 +4,7 @@
      start    Gläser, die schon gefüllt sind: { 0: { stoff: portionen } } (Glas 1 = Nr. 0)
      solve    Musterlösung als Liste [Glas-Nr., Stoff] (wird in dieser Reihenfolge eingefüllt)
      check    bekommt die drei Gläser ({ cont, stir }) und liefert { done, note? }
-   Die Stufen steigen von leicht nach knifflig (15 Stück).
+   Die Stufen steigen von leicht nach knifflig (18 Stück).
    tools/check.js prüft jede Stufe: Musterlösung löst, die Startgläser allein nicht. */
 (function (WW) {
   'use strict';
@@ -196,6 +196,47 @@
       check: (gs) => {
         const done = any(gs, (g, a) => a.kohl && a.reacted > 0.01 && a.kind === 'neutral');
         return { done, note: !done && any(gs, (g, a) => a.kohl && a.reacted > 0.01) ? LEVELS[14].texts[0] : undefined };
+      },
+    },
+    {
+      id: 'schaum', title: 'Schaum-Zauber',
+      task: 'Lass ein Glas <b>schäumen</b>! Du hast Natron, Essig, Wasser und <b>Seife</b>.',
+      hint: 'Natron und Essig sprudeln und machen Gas. Aber die Blasen platzen sofort. Was hält die Blasen fest? Nimm die <b>Seife</b> dazu.',
+      allowed: { natron: 2, essig: 2, seife: 1, wasser: 1 },
+      win: '⭐ Geschafft! Natron und Essig machen das Gas <b>Kohlenstoffdioxid</b>. Die Seife fängt es in winzigen Blasen ein. Das ergibt <b>Schaum</b>.',
+      texts: ['Es sprudelt, aber die Blasen platzen gleich wieder. Es fehlt die <b>Seife</b>: Sie macht aus den Blasen Schaum.'],
+      solve: [[0, 'essig'], [0, 'seife'], [0, 'natron']],
+      check: (gs) => ({
+        done: any(gs, (g, a) => a.foam > 0.3),
+        note: any(gs, (g, a) => a.reacted > 0.01 && !a.soap) ? LEVELS[15].texts[0] : undefined,
+      }),
+    },
+    {
+      id: 'schaumberg', title: 'Der Schaumberg',
+      task: 'Jetzt soll der Schaum <b>über den Glasrand</b> quellen! Du hast von allem etwas mehr.',
+      hint: 'Je mehr Gas entsteht und je mehr Seife da ist, desto mehr Schaum gibt es. Probiere es mit <b>zwei Portionen Seife</b> und zwei Portionen Essig und Natron.',
+      allowed: { natron: 3, essig: 3, seife: 3, wasser: 1 },
+      win: '⭐ Geschafft! Viel Gas und viel Seife ergeben einen <b>Schaumberg</b>. Er quillt über den Rand.',
+      texts: ['Der Schaum ist noch nicht hoch genug. Mehr Seife und mehr Natron mit Essig machen mehr Schaum.'],
+      solve: [[0, 'essig'], [0, 'essig'], [0, 'seife'], [0, 'seife'], [0, 'natron'], [0, 'natron']],
+      check: (gs) => ({
+        done: any(gs, (g, a) => a.foam > 0 && a.V + a.foam > M.CAP),
+        note: any(gs, (g, a) => a.foam > 0.3 && a.V + a.foam <= M.CAP) ? LEVELS[16].texts[0] : undefined,
+      }),
+    },
+    {
+      id: 'mehrschaum', title: 'Mehr Schaum',
+      task: 'Glas 1 hat schon ein bisschen Schaum. Mach in <b>Glas 2</b> noch <b>mehr Schaum</b>!',
+      hint: 'In Glas 1 ist nur wenig Seife und wenig Gas. Du hast zweimal Essig, Natron und Seife. Gib in Glas 2 von allem <b>mehr</b> hinein.',
+      allowed: { natron: 2, essig: 2, seife: 2 },
+      start: { 0: { essig: 1, seife: 1, natron: 1 } },
+      win: '⭐ Geschafft! Mehr Gas und mehr Seife ergeben mehr <b>Schaum</b>.',
+      texts: ['Das ist nicht mehr Schaum als in Glas 1. Gib mehr von allem hinein.'],
+      solve: [[1, 'essig'], [1, 'essig'], [1, 'seife'], [1, 'seife'], [1, 'natron'], [1, 'natron']],
+      check: (gs) => {
+        const a0 = M.analyse(gs[0]), a1 = M.analyse(gs[1]);
+        const ok = a1.foam > a0.foam + 1;
+        return { done: ok, note: !ok && a1.foam > 0.05 ? LEVELS[17].texts[0] : undefined };
       },
     },
   ];
