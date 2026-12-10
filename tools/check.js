@@ -374,11 +374,38 @@ if (WW.lever) {
   }
 }
 
+/* Schattenlabor: Sonnenstand, Schatten und Rätsel mit Musterlösung */
+if (WW.shadow) {
+  const S = WW.shadow, expect = (name, ok) => { if (!ok) problems.push('Schattenlabor: ' + name); };
+  const lens = []; for (let hr = S.H0; hr <= S.H1; hr++) lens.push(S.length('stab', hr));
+  expect('Mittags ist der Schatten am kürzesten', lens.every((l, i) => l >= lens[5] - 1e-9 && (i === 5 || l > lens[5])));
+  expect('Schatten morgens und abends gleich lang', Math.abs(S.length('baum', 9) - S.length('baum', 15)) < 1e-9);
+  expect('Schatten fällt vormittags nach Westen, nachmittags nach Osten', S.tip('stab', 9)[0] < 0 && S.tip('stab', 15)[0] > 0 && S.dirName(12) === 'Norden');
+  expect('Höherer Gegenstand, längerer Schatten', S.length('haus', 10) > S.length('baum', 10) && S.length('baum', 10) > S.length('stab', 10));
+  expect('Stunden nur 7 bis 17', (() => { const t = S.newState(null); return !S.setHour(t, 6) && !S.setHour(t, 18) && !S.setHour(t, 9.5) && S.setHour(t, 17); })());
+  expect('Zifferblatt: 12-Stunden-Zahlen', S.dialNumber(15) === 3 && S.dialNumber(12) === 12 && S.dialNumber(7) === 7);
+  for (const def of S.LEVELS) {
+    const name = def.id;
+    expect(name + ': Start allein löst es nicht', !def.check(S.newState(def.start)).done);
+    const t = S.newState(def.solve);
+    expect(name + ': Musterlösung löst es', def.check(t).done);
+    expect(name + ': Lösung nutzt einen erlaubten Gegenstand', def.allowed[def.solve.obj] > 0 && def.allowed[def.start.obj] > 0);
+    expect(name + ': Stunde in den Grenzen', def.solve.hour >= S.H0 && def.solve.hour <= S.H1);
+    for (const k of Object.keys(def.allowed)) expect(name + ': allowed kennt ' + k, S.ORDER.includes(k));
+    if (def.flag) {
+      /* Die Fahne darf nur von einer Lösung erreicht werden (Gegenstand + Stunde, die Spitze nah genug) */
+      let n = 0;
+      for (const obj of Object.keys(def.allowed)) for (let hr = S.H0; hr <= S.H1; hr++) if (def.check({ obj, hour: hr }).done) n++;
+      expect(name + ': genau eine Lösung zur Fahne', n === 1);
+    }
+  }
+}
+
 /* Rätselmodus (js/lab.js): gemeinsame Regeln für alle Labore + der Baustein selbst */
 if (WW.lab && WW.lab.riddles) {
   const expect = (name, ok) => { if (!ok) problems.push('Rätsel: ' + name); };
   /* Jedes Labor trägt seine Stufen hier ein: [Name, Stufen] */
-  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS], ['Zahlenwerkstatt', WW.stellen && WW.stellen.LEVELS], ['Hebellabor', WW.lever && WW.lever.LEVELS]].filter((l) => l[1]);
+  const labs = [['Lichtlabor', WW.puzzles && WW.puzzles.LEVELS], ['Stromlabor', WW.circuit && WW.circuit.LEVELS], ['Magnetlabor', WW.magnet && WW.magnet.LEVELS], ['Schwerkraftlabor', WW.motion && WW.motion.LEVELS], ['Pflanzenlabor', WW.plant && WW.plant.LEVELS], ['Mischlabor', WW.mixing && WW.mixing.LEVELS], ['Schwimmlabor', WW.buoyancy && WW.buoyancy.LEVELS], ['Zahlenwerkstatt', WW.stellen && WW.stellen.LEVELS], ['Hebellabor', WW.lever && WW.lever.LEVELS], ['Schattenlabor', WW.shadow && WW.shadow.LEVELS]].filter((l) => l[1]);
   for (const [lab, levels] of labs) {
     expect(lab + ': mindestens 4 Stufen', levels.length >= 4);
     expect(lab + ': Stufen-IDs sind einmalig', new Set(levels.map((l) => l.id)).size === levels.length);

@@ -249,6 +249,7 @@ button.ghost.active { background: color-mix(in srgb, var(--amber) 22%, transpare
   font-size: 15px; line-height: 1.2; touch-action: none; cursor: grab; background: rgba(255, 255, 255, 0.04);
 }
 .item:active { cursor: grabbing; }
+.item.sel { border: 2px solid var(--amber); background: rgba(255, 255, 255, 0.12); }
 .item canvas { flex: none; pointer-events: none; }
 .item span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .bench { grid-area: bench; position: relative; min-height: 0; overflow: hidden; background: rgba(10, 6, 32, 0.5); transition: border-color 0.2s, box-shadow 0.2s; }

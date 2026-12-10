@@ -116,6 +116,11 @@ verschieben (Gewicht · Abstand links = rechts). Rechnung in `js/engine/lever.js
 `js/engine/lever-puzzles.js` (15 Stufen; Stufe mit `pivotFree` erlaubt den Drehpunkt zu verschieben, `start.pivot` setzt einen festen schiefen Drehpunkt), in `tools/check.js`
 geprüft. Gezeichnet wird nur, solange die Wippe schwingt.
 
+Zehntes Beispiel: Physik › Licht › Schattenlabor (`topics/physik/licht/schattenlabor.js`): Sonne wandert von 7 bis 17 Uhr
+(ganze Stunden, Regler, Pfeile oder die Sonne ziehen), Gegenstand wählen (Stab, Baum, Haus); links das Bild von der Seite,
+rechts die Sonnenuhr von oben. Rechnung in `js/engine/shadow.js` (Schattenlänge = Höhe · cot(Sonnenhöhe), Richtung 15° je Stunde),
+10 Rätsel in `js/engine/shadow-puzzles.js` (Stufenfelder `flag`, `mark`, `ghost`), in `tools/check.js` geprüft.
+
 Das Lichtlabor hat **Ziele** (`ziel-weiss`, `ziel-rot` … in `js/engine/optics.js`;
 sie nehmen nur ihr Licht an, `trace(...).targets` liefert je Ziel `offen`, `ok`
 oder `falsch`). Seine Rätsel stehen in `js/engine/puzzles.js` (`LEVELS`, `build`):
