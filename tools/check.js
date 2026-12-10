@@ -210,7 +210,11 @@ if (WW.mixing) {
   expect('Glas fasst ' + X.CAP + ' Portionen', full === X.CAP && !X.canAdd(g, 'oel') && X.canAdd(g, 'natron'));
   const g2 = glass({ essig: 1, wasser: 1 });
   expect('Natron einfüllen meldet Sprudeln', X.add(g2, 'natron') > 0.9 && X.add(glass({ wasser: 1 }), 'salz') === 0);
-  expect('alle Sätze vorhanden', X.describe(glass({ essig: 1, natron: 1, kohl: 1, wasser: 2 }), true).every((k) => X.MSG[k]));
+  expect('Seife schäumt nur mit Gas', an({ seife: 1, wasser: 2 }).foam === 0 && an({ essig: 1, natron: 1, wasser: 2 }).foam === 0);
+  expect('Seife + Essig + Natron gibt Schaum, mehr Seife mehr Schaum', an({ essig: 1, seife: 1, natron: 1 }).foam > 1 && an({ essig: 1, seife: 2, natron: 1 }).foam > an({ essig: 1, seife: 1, natron: 1 }).foam);
+  expect('Schaum ist begrenzt', an({ essig: 3, seife: 2, natron: 4 }).foam <= X.FOAM_MAX);
+  expect('Seife färbt Rotkohlsaft nicht um', an({ kohl: 1, seife: 1, wasser: 1 }).kind === 'neutral');
+  expect('alle Sätze vorhanden', X.describe(glass({ essig: 1, natron: 1, kohl: 1, wasser: 2 }), true).every((k) => X.MSG[k]) && X.describe(glass({ essig: 2, natron: 2, seife: 2 }), true).every((k) => X.MSG[k]) && X.describe(glass({ seife: 1, wasser: 1 }), false).every((k) => X.MSG[k]));
 }
 
 /* Mischlabor-Rätsel: Musterlösung löst, Startgläser allein nicht, falsche Wege nicht */
@@ -238,7 +242,10 @@ if (WW.mixing && WW.mixing.LEVELS) {
   expect('Rotkohlsaft ohne Natron ist nicht blau', !fill(L.blau, [0, 'kohl'], [0, 'essig']).done);
   expect('zu viel Natron ist nicht neutral', !fill(L.neutral, [0, 'natron'], [0, 'natron'], [0, 'natron']).done);
   expect('zu wenig Natron ist nicht neutral (mit Hinweis)', (() => { const r = fill(L.neutral, [0, 'natron']); return !r.done && !!r.note; })());
-  expect('Mischlabor: 15 Stufen', X.LEVELS.length >= 15);
+  expect('Mischlabor: 18 Stufen', X.LEVELS.length >= 18);
+  expect('Sprudeln ohne Seife ist kein Schaum (mit Hinweis)', (() => { const r = fill(L.schaum, [0, 'essig'], [0, 'natron']); return !r.done && !!r.note; })());
+  expect('eine Portion Seife gibt keinen Schaumberg (mit Hinweis)', (() => { const r = fill(L.schaumberg, [0, 'essig'], [0, 'essig'], [0, 'seife'], [0, 'natron'], [0, 'natron']); return !r.done && !!r.note; })());
+  expect('wenig Gas ist nicht mehr Schaum', !fill(L.mehrschaum, [1, 'essig'], [1, 'seife'], [1, 'natron']).done);
   expect('zu rotes Orange zählt nicht', !fill(L.orange, [0, 'saft'], [0, 'saft'], [0, 'zitrone']).done && !fill(L.orange, [0, 'saft'], [0, 'zitrone']).done);
   expect('Saft ohne Natron sprudelt nicht', !fill(L.saftsprudel, [0, 'saft'], [0, 'wasser']).done);
   expect('Salz in 2 Wasser ohne Bodensatz ist nicht satt (mit Hinweis)', (() => { const r = fill(L.sattsalz, [0, 'wasser'], [0, 'wasser'], [0, 'salz']); return !r.done && !!r.note; })());
