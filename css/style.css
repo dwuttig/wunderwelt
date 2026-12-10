@@ -154,7 +154,7 @@ a { color: inherit; text-decoration: none; }
 .card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--amber); box-shadow: 0 0 calc(34px * var(--glow)) color-mix(in srgb, var(--amber) calc(38% * var(--glow)), transparent); }
 .card img { width: 130px; height: 130px; transition: transform 0.35s; }
 .card:hover img { transform: scale(1.1) rotate(-3deg); }
-.card strong { font-size: clamp(19px, 1.5vw + 2px, 22px); font-weight: 650; line-height: 1.2; min-height: 2.4em; text-wrap: balance; display: flex; align-items: center; justify-content: center; }
+.card strong { font-family: "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, sans-serif; /* in jeder Welt gleich */ font-size: clamp(19px, 1.5vw + 2px, 22px); font-weight: 650; line-height: 1.2; min-height: 2.4em; text-wrap: balance; display: flex; align-items: center; justify-content: center; }
 .card span { color: var(--ink-soft); font-size: 15px; line-height: 1.35; flex: 1; }
 .card em { margin-top: 10px; text-align: center; white-space: pre-line; line-height: 1.3; min-height: 2.6em; box-sizing: content-box; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; padding: 3px 12px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
 .card.soon em { background: rgba(188, 208, 214, 0.12); color: var(--ink-soft); }
