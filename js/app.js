@@ -62,13 +62,30 @@
     return nav;
   }
 
+  // Kachelreihe mit Pfeilen links/rechts; die Pfeile erscheinen nur, wenn die Reihe seitlich scrollen kann
+  function cardRow(cards) {
+    const row = h('div', { class: 'cards' }, ...cards);
+    const mk = (dir, label, sign) => h('button', { class: 'ghost cards-arrow ' + dir, 'aria-label': label, type: 'button',
+      onclick: () => row.scrollBy({ left: sign * Math.max(200, row.clientWidth * 0.8), behavior: 'smooth' }) }, sign < 0 ? '‹' : '›');
+    const left = mk('left', 'Nach links blättern', -1), right = mk('right', 'Nach rechts blättern', 1);
+    const sync = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      left.hidden = row.scrollLeft < 4;
+      right.hidden = row.scrollLeft > max - 4;
+    };
+    row.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    requestAnimationFrame(sync); setTimeout(sync, 400);
+    return h('div', { class: 'cardrow' }, left, row, right);
+  }
+
   function overview({ trail, title, subtitle, art, view, cards, empty }) {
     const hero = h('div', { class: 'hero', 'aria-hidden': 'true' });
     ui.append(h('main', { class: 'overview' + (trail ? '' : ' home') },
       trail && crumbs(trail),
       h('header', {}, h('h1', {}, title), h('p', {}, subtitle)),
       hero,
-      cards.length ? h('div', { class: 'cards' }, ...cards)
+      cards.length ? cardRow(cards)
         : h('p', { class: 'empty glass' }, empty),
       !trail && h('footer', { class: 'privacy' }, '🔒 ' + WW.privacy + ' ', speech && h('button', { class: 'ghost', 'aria-label': 'Hinweis vorlesen', onclick: (e) => speak([WW.privacy], e.currentTarget) }, '🔊'))));
     use2D(false);
