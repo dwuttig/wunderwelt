@@ -63,10 +63,18 @@
   }
 
   // Kachelreihe mit Pfeilen links/rechts; die Pfeile erscheinen nur, wenn die Reihe seitlich scrollen kann
+  function chevron(sign) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', sign < 0 ? 'M15 4 L7 12 L15 20' : 'M9 4 L17 12 L9 20');
+    svg.append(path);
+    return svg;
+  }
   function cardRow(cards) {
     const row = h('div', { class: 'cards' }, ...cards);
     const mk = (dir, label, sign) => h('button', { class: 'ghost cards-arrow ' + dir, 'aria-label': label, type: 'button',
-      onclick: () => row.scrollBy({ left: sign * Math.max(200, row.clientWidth * 0.8), behavior: 'smooth' }) }, sign < 0 ? '‹' : '›');
+      onclick: () => row.scrollBy({ left: sign * Math.max(200, row.clientWidth * 0.8), behavior: 'smooth' }) }, chevron(sign));
     const left = mk('left', 'Nach links blättern', -1), right = mk('right', 'Nach rechts blättern', 1);
     const sync = () => {
       const max = row.scrollWidth - row.clientWidth;
