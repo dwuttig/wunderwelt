@@ -144,7 +144,7 @@ a { color: inherit; text-decoration: none; }
 }
 /* Platz bleibt reserviert, damit die Liste nicht springt */
 .cards-arrow svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.cards-arrow[hidden] { display: flex; visibility: hidden; }
+.cards-arrow:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
 @media (max-width: 520px) { .cards-arrow { width: 36px; height: 36px; } .cardrow { gap: 2px; } }
 .cards::-webkit-scrollbar { display: none; }
 .cards > .card { flex: none; scroll-snap-align: start; }

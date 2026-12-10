@@ -78,8 +78,8 @@
     const left = mk('left', 'Nach links blättern', -1), right = mk('right', 'Nach rechts blättern', 1);
     const sync = () => {
       const max = row.scrollWidth - row.clientWidth;
-      left.hidden = row.scrollLeft < 4;
-      right.hidden = row.scrollLeft > max - 4;
+      left.disabled = row.scrollLeft < 4;
+      right.disabled = row.scrollLeft > max - 4;
     };
     row.addEventListener('scroll', sync, { passive: true });
     window.addEventListener('resize', sync);
