@@ -132,8 +132,9 @@ a { color: inherit; text-decoration: none; }
 .cards {
   /* Themenliste: eine Reihe; passt sie nicht in die Fensterbreite, wird sie seitlich gewischt statt umzubrechen */
   display: flex; flex-wrap: nowrap; justify-content: safe center; gap: 16px;
-  overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 14px 12px;
-  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scroll-snap-type: x proximity;
+  overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 14px 24px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scroll-snap-type: x mandatory; scroll-padding: 0 24px;
 }
 .cardrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; max-width: 100%; }
 .cards-arrow {
@@ -145,7 +146,8 @@ a { color: inherit; text-decoration: none; }
 .cards-arrow svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .cards-arrow[hidden] { display: flex; visibility: hidden; }
 @media (max-width: 520px) { .cards-arrow { width: 36px; height: 36px; } .cardrow { gap: 2px; } }
-.cards > .card { flex: none; scroll-snap-align: center; }
+.cards::-webkit-scrollbar { display: none; }
+.cards > .card { flex: none; scroll-snap-align: start; }
 .card {
   width: clamp(172px, calc(16.6vw - 30px), 200px); display: flex; flex-direction: column; align-items: center; text-align: center;
   padding: 8px 8px 18px; border-radius: var(--round); border: 1px solid var(--edge);
