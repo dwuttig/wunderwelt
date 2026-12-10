@@ -282,5 +282,44 @@
     return rd;
   }
 
-  WW.lab = { ring, layout, pickUp, over, riddles, riddleTexts };
+  /* Energie sparen: Zeichenschleife einer Werkbank.
+     Ruft frame(now) bei jedem Bildschirmtakt auf (die Werkbank begrenzt selbst auf 30 Bilder/s),
+     pausiert aber ganz, wenn der Tab verdeckt ist oder `idleMs` lang nichts angetippt, gezogen
+     oder getippt wurde. Jede Eingabe weckt die Schleife wieder. `busy()` (optional) hält sie wach,
+     solange etwas läuft (Ton, Zeitraffer, bewegte Körper). Endet von selbst, wenn die Werkbank
+     aus der Seite verschwindet. */
+  function loop(canvas, frame, { idleMs = 45000, busy, onEnd } = {}) {
+    const EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'touchstart', 'input', 'change'];
+    let raf = 0, lastInput = performance.now(), dead = false;
+    function tick(now) {
+      raf = 0;
+      if (!canvas.isConnected) { stop(); return; }
+      if (document.hidden) return;                       /* visibilitychange startet wieder */
+      if (busy && busy()) lastInput = now;
+      if (now - lastInput > idleMs) return;              /* Ruhe: Standbild, Eingabe startet wieder */
+      raf = requestAnimationFrame(tick);
+      frame(now);
+    }
+    function wake() {
+      lastInput = performance.now();
+      if (!raf && !dead && !document.hidden) raf = requestAnimationFrame(tick);
+    }
+    function stop() {
+      if (dead) return;
+      dead = true;
+      if (onEnd) onEnd();
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      EVENTS.forEach((e) => document.removeEventListener(e, wake, true));
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('resize', wake);
+    }
+    EVENTS.forEach((e) => document.addEventListener(e, wake, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('resize', wake);
+    raf = requestAnimationFrame(tick);
+    return { wake, stop };
+  }
+
+  WW.lab = { ring, layout, pickUp, over, riddles, riddleTexts, loop };
 })(window.WW);

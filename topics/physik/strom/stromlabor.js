@@ -543,7 +543,6 @@
     let time = 0, last = performance.now();
     function frame(now) {
       if (!canvas.isConnected) return;
-      requestAnimationFrame(frame);
       /* Energie sparen: höchstens 30 Bilder pro Sekunde (beim Ziehen volle Rate) */
       if (!drag && now - last < 30) return;
       time += Math.min(0.1, (now - last) / 1000);
@@ -588,7 +587,7 @@
       } else ring.hide();
     }
     refresh();
-    requestAnimationFrame(frame);
+    WW.lab.loop(canvas, frame);
 
     return (key) => {
       if (!selected) return;

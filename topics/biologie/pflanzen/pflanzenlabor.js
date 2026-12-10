@@ -663,7 +663,8 @@
 
     function frame(now) {
       if (!canvas.isConnected) return;
-      requestAnimationFrame(frame);
+      /* Energie sparen: höchstens 30 Bilder pro Sekunde (beim Ziehen volle Rate) */
+      if (!drag && now - last < 30) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       time += dt; last = now;
       if (!resize()) return;
@@ -699,7 +700,7 @@
       } else ring.hide();
     }
     refresh();
-    requestAnimationFrame(frame);
+    WW.lab.loop(canvas, frame, { busy: () => playing });
 
     return (key) => {
       if (selected && selected !== 'topf' && !fixed.has(selected) && (key === 'Delete' || key === 'Backspace')) take(selected);

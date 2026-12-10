@@ -497,7 +497,8 @@
     let time = 0, last = performance.now(), lastKeys = '';
     function frame(now) {
       if (!canvas.isConnected) return;
-      requestAnimationFrame(frame);
+      /* Energie sparen: höchstens 30 Bilder pro Sekunde */
+      if (now - last < 30) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       time += dt; last = now;
       if (!resize()) return;
@@ -522,7 +523,7 @@
     }
     refresh();
     fitBar();
-    requestAnimationFrame(frame);
+    WW.lab.loop(canvas, frame);
 
     return (key) => {
       if (selected && (key === 'Delete' || key === 'Backspace')) { empty(selected); refresh(); changed(); }

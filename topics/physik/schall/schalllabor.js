@@ -462,7 +462,6 @@
     let last = performance.now();
     function frame(now) {
       if (!canvas.isConnected) { audio.close(); document.removeEventListener('visibilitychange', hide); return; }
-      requestAnimationFrame(frame);
       /* Energie sparen: höchstens 30 Bilder pro Sekunde */
       if (now - last < 30) return;
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -516,7 +515,7 @@
     document.addEventListener('visibilitychange', hide);
     sync();
     refresh();
-    requestAnimationFrame(frame);
+    WW.lab.loop(canvas, frame, { busy: () => !!(src && src.on), onEnd: () => { audio.close(); document.removeEventListener('visibilitychange', hide); } });
 
     return (key) => {
       if (src && (key === 'Delete' || key === 'Backspace')) { removeSource(); select(null); }

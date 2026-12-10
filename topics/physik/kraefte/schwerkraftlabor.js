@@ -542,7 +542,6 @@
     let time = 0, last = performance.now(), acc = 0;
     function frame(now) {
       if (!canvas.isConnected) return;
-      requestAnimationFrame(frame);
       /* Energie sparen: höchstens 30 Bilder pro Sekunde (beim Ziehen volle Rate) */
       if (!drag && now - last < 30) return;
       const dt = Math.min(0.05, (now - last) / 1000) * (slow ? 0.25 : 1);
@@ -603,7 +602,7 @@
       } else ring.hide();
     }
     refresh();
-    requestAnimationFrame(frame);
+    WW.lab.loop(canvas, frame, { busy: () => items.some((o) => Math.hypot(o.vx || 0, o.vy || 0) > 25) || Math.abs(pend.w) > 0.05 });
 
     return (key) => {
       if (selected && selected !== pend && selected !== sky && selected !== world.ramp && (key === 'Delete' || key === 'Backspace')) take(selected);
