@@ -282,7 +282,7 @@
     function resize() {
       const r = canvas.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return false;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.round(r.width * ratio), hh = Math.round(r.height * ratio);
       if (canvas.width !== w || canvas.height !== hh) {
         canvas.width = w; canvas.height = hh;
