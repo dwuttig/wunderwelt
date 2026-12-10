@@ -101,6 +101,8 @@
   const orbit = (yaw, pitch, dist, target) => V.add(target, [
     Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist]);
 
+  const IDLE_MS = 60000;   /* so lange ohne Eingabe, dann bleibt das Bild stehen */
+
   class Stage {
     constructor(canvas, labelLayer) {
       this.canvas = canvas;
@@ -127,6 +129,19 @@
       this.paused = false;
       this.last = performance.now();
       this.setTheme('zelle');
+      /* Energie sparen: nach IDLE_MS ohne Eingabe oder im verdeckten Tab bleibt das letzte Bild stehen;
+         jede Eingabe (Tippen, Ziehen, Taste, Größenänderung) zeichnet wieder. */
+      this.lastInput = performance.now();
+      const poke = () => this.poke();
+      ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'input', 'change'].forEach((e) => document.addEventListener(e, poke, { capture: true, passive: true }));
+      document.addEventListener('visibilitychange', poke);
+      window.addEventListener('resize', poke);
+      this.raf = requestAnimationFrame((t) => this.tick(t));
+    }
+    poke() {
+      this.lastInput = performance.now();
+      if (this.asleep || this.raf || document.hidden) return;
+      this.last = this.lastInput;
       this.raf = requestAnimationFrame((t) => this.tick(t));
     }
 
@@ -147,7 +162,7 @@
       if (!this.asleep) return;
       this.asleep = false;
       this.canvas.hidden = false;
-      this.last = performance.now();
+      this.last = this.lastInput = performance.now();
       if (!this.raf) this.raf = requestAnimationFrame((t) => this.tick(t));
     }
 
@@ -241,11 +256,11 @@
 
     tick(now) {
       if (this.asleep) { this.raf = 0; return; }
+      /* Verdeckter Tab oder lange keine Eingabe: nichts mehr zeichnen, poke() startet wieder */
+      if (document.hidden || now - this.lastInput > IDLE_MS) { this.raf = 0; return; }
       this.raf = requestAnimationFrame((t) => this.tick(t));
-      /* Verdeckter Tab: nichts zeichnen. Werkbänke (leere 3D-Szene, nur ruhiger
-         Hintergrund) mit 30 statt 60 Bildern pro Sekunde, das halbiert die Grafikarbeit. */
-      if (document.hidden) { this.last = now; return; }
-      if (!this.nodes.length && !this.inset.length && now - this.last < 30) return;
+      /* Höchstens 30 Bilder pro Sekunde; kurz nach einer Eingabe (Drehen, Zoomen) volle Rate */
+      if (now - this.lastInput > 1500 && now - this.last < 30) return;
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
       this.time += dt;

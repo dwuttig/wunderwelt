@@ -261,6 +261,12 @@ Top-Level-Knoten entgegengesetzt. Kacheln (`art`, `thumb`) bleiben 3D. `tools/ch
 20 s lang mit einem Prüf-Zeichenstift. Die Bausteine in `WW.models.math` zeichnen bei `scene.flat` automatisch 2D.
 Bleiben 3D: Planeten, Tag und Nacht, Mondphasen, Formen und Körper, Viren, Bakterien, Herz, Verdauung (Drehen/Raum wichtig).
 
+**Energie sparen (alle Zeichenschleifen):** Werkbänke zeichnen über `WW.lab.loop(canvas, frame, { busy })`
+(`js/lab.js`) statt mit eigenem `requestAnimationFrame`: höchstens 30 Bilder pro Sekunde (in `frame` selbst
+begrenzen), Pause im verdeckten Tab und nach 45 s ohne Eingabe, jede Eingabe weckt wieder; `busy()` hält wach, solange
+etwas läuft (Ton, Zeitraffer, bewegte Körper). Die 3D-Bühne macht dasselbe (30 fps, Standbild nach 60 s). Pixelratio
+höchstens 1,5 (3D 1,25). Neue Labore genauso bauen.
+
 ## Sachkunde (Klasse 2–3, Lehrplan Sachunterricht Sachsen)
 
 `topics/sachkunde/`: vier Themen nach den Lernbereichen (Körper, Pflanzen und Tiere, Natur erforschen,
