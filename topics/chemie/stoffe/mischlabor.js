@@ -37,7 +37,21 @@
     oel: '<b>Öl</b> mischt sich nicht mit Wasser. Es ist leichter und schwimmt oben.',
     natron: '<b>Natron</b> ist ein weißes Pulver aus der Küche. In Flüssigkeit gelöst ist es eine schwache <b>Base</b>. Eine Base ist so etwas wie das Gegenteil einer Säure.',
     salz: '<b>Salz</b> löst sich in Wasser auf. Man sieht es nicht mehr, aber es ist noch da.',
+    flamme: 'Die <b>Zündflamme</b> ist ein kleines Feuer. Mit ihr zündest du Stoffe an, die brennen können. Feuer ist gefährlich: <b>Nicht nachmachen!</b>',
+    kmno4: '<b>Kaliumpermanganat</b> sind dunkelviolette Kristalle. Sie färben Wasser schon in winzigen Mengen kräftig violett. Sie können andere Stoffe in Brand setzen. <b>Nicht nachmachen!</b>',
+    glycerin: '<b>Glycerin</b> ist eine dickflüssige, süßlich schmeckende Flüssigkeit. Es steckt in Cremes und Seifen. Es brennt nicht so leicht.',
+    schwefel: '<b>Schwefel</b> ist ein gelbes Pulver. Man findet ihn zum Beispiel an Vulkanen. Wenn er brennt, riecht es stechend. <b>Nicht nachmachen!</b>',
+    magnesium: '<b>Magnesium</b> ist ein silbriges Leichtmetall. Es brennt mit grellweißem Licht. Früher benutzte man es für Fotoblitze. <b>Nicht nachmachen!</b>',
+    natrium: '<b>Natrium</b> ist ein weiches Metall, man kann es mit dem Messer schneiden. Es reagiert heftig mit Wasser, darum bewahrt man es in Öl auf. <b>Nicht nachmachen!</b>',
+    cola: '<b>Cola</b> enthält viel gelöstes Kohlenstoffdioxid. Das prickelt. Außerdem hat sie eine Säure. Darum wird Rotkohlsaft darin rosa.',
+    mentos: 'Die <b>Minzbonbons</b> haben eine raue Oberfläche. An ihr sammeln sich blitzschnell viele Gasblasen.',
+    peroxid: '<b>Wasserstoffperoxid</b> besteht aus Wasserstoff und Sauerstoff. Eine milde Lösung bleicht Haare. Eine starke Lösung ätzt. <b>Nicht nachmachen!</b>',
+    hefe: '<b>Hefe</b> besteht aus winzigen Pilzen. Aus ihr wird Brotteig luftig. Sie kann auch Wasserstoffperoxid zerlegen.',
     kohl: '<b>Rotkohlsaft</b> ist ein <b>Anzeiger</b>: Er ändert seine Farbe. In Säure wird er rot bis rosa, bei neutral bleibt er violett, in einer Base wird er blau.',
+  };
+  const GROUP_NOTE = {
+    'Feuer und Funken': 'Das gibt es nur am Bildschirm. Nicht nachmachen!',
+    'Wilde Stoffe': 'Das gibt es nur am Bildschirm. Nicht nachmachen!',
   };
   const NAMES = ['Glas 1', 'Glas 2', 'Glas 3'];
   const SCALE_WORDS = ['sauer', 'neutral', 'Base'];
@@ -45,20 +59,35 @@
     zuweit: 'Lass den Stoff über einem Glas los!',
     voll: M.MSG.voll,
     pulver: M.MSG.pulverVoll,
+    warten: 'Warte kurz, bis die Reaktion vorbei ist.',
     tippen: 'Tippe ein Glas an, dann erfährst du, was darin passiert.',
   };
 
   /* ---------- Zeichnen ---------- */
   const TAU = Math.PI * 2;
   const rgba = (c, a = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
-  const EMOJI = { wasser: '💧', saft: '🍓', zitrone: '🍋', seife: '🫧', oel: '🌻' };
+  const EMOJI = { wasser: '💧', saft: '🍓', zitrone: '🍋', seife: '🫧', oel: '🌻', glycerin: '🍯', cola: '🥤', peroxid: '🧪' };
+  /* Pulverdosen der Spektakulär-Stoffe: Deckelfarbe und Zeichen */
+  const TINS = { kmno4: ['#7a2f9a', '💜'], schwefel: ['#d8b81c', '🌋'], magnesium: ['#9aa4b8', '⚡'], natrium: ['#7c8aa0', '🛢️'], mentos: ['#34b8a0', '🍬'], hefe: ['#c8a064', '🍞'] };
 
   function drawItem(ctx, id) {
     const s = M.SUBS[id];
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
     const shape = (fill, edge) => { ctx.fillStyle = fill; ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke(); } };
-    if (s.kind !== 'powder' && id !== 'kohl') {
+    if (id === 'flamme') {
+      ctx.beginPath(); ctx.roundRect(50, 62, 20, 38, 5); shape('#e8eef6', '#fff');
+      ctx.beginPath(); ctx.moveTo(60, 14); ctx.bezierCurveTo(84, 36, 82, 52, 60, 64); ctx.bezierCurveTo(38, 52, 40, 36, 60, 14); shape('#ff9a2e', '#ffd070');
+      ctx.beginPath(); ctx.moveTo(60, 34); ctx.bezierCurveTo(72, 46, 70, 54, 60, 62); ctx.bezierCurveTo(50, 54, 48, 46, 60, 34); shape('#ffe27a');
+    } else if (TINS[id]) {
+      const [lid, mark] = TINS[id];
+      ctx.beginPath(); ctx.roundRect(30, 40, 60, 58, 9); shape('rgba(190, 225, 245, 0.35)', 'rgba(214, 244, 255, 0.9)');
+      ctx.beginPath(); ctx.roundRect(33, 62, 54, 33, 6); shape(rgba(s.color));
+      ctx.beginPath(); ctx.roundRect(27, 26, 66, 16, 5); shape(lid, 'rgba(255, 255, 255, 0.6)');
+      ctx.font = '20px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000';
+      ctx.fillText(mark, 60, 76);
+    } else if (s.kind !== 'powder' && id !== 'kohl') {
       const wide = id === 'wasser';
       ctx.beginPath(); ctx.roundRect(wide ? 30 : 36, 36, wide ? 60 : 48, 60, 14); shape(rgba(s.color, 0.8), rgba(s.color.map((v) => v + 50), 1));
       ctx.beginPath(); ctx.roundRect(50, 20, 20, 20, 4); shape(rgba(s.color, 0.6), rgba(s.color.map((v) => v + 50), 1));
@@ -112,8 +141,8 @@
   function play(root, { h, speak, voice }) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const glasses = NAMES.map((name, i) => ({
-      name, n: i + 1, x: 0, cont: {}, last: null, fizz: 0, stir: 0, spoon: 0, pour: null, bub: [],
-      s: { aq: 0, oil: 0, foam: 0, sedN: 0, sedS: 0, col: [96, 184, 240], alpha: 0.3 },
+      name, n: i + 1, x: 0, cont: {}, last: null, fizz: 0, stir: 0, spoon: 0, pour: null, bub: [], show: null, seen: [], hint: null,
+      s: { aq: 0, oil: 0, foam: 0, sedN: 0, sedS: 0, pl: {}, col: [96, 184, 240], alpha: 0.3 },
     }));
     let floor = 0, selected = null, view = [0, 0, 1, 1], scale = 1, started = false, notice = null;
 
@@ -122,13 +151,14 @@
     const bench = h('div', { class: 'bench glass' }, canvas);
 
     const groups = {};
-    for (const [id, s] of Object.entries(M.SUBS)) (groups[s.group] = groups[s.group] || []).push(id);
+    for (const [id, s] of Object.entries(M.SUBS)) if (!s.hidden) (groups[s.group] = groups[s.group] || []).push(id);
     const itemEls = {}, itemSections = [];
     const inventory = h('aside', { class: 'inventory glass', 'aria-label': 'Inventar' },
       h('h2', {}, 'Inventar'),
       h('p', { class: 'note' }, 'In ein Glas ziehen oder antippen'),
       ...Object.entries(groups).map(([name, ids]) => { const sec = h('section', {},
         h('h3', {}, name),
+        GROUP_NOTE[name] && h('p', { class: 'note' }, GROUP_NOTE[name]),
         h('div', { class: 'items' }, ...ids.map((id) => {
           const b = h('button', { class: 'item', 'data-kind': id, title: M.SUBS[id].title }, icon(id), h('span', {}, M.SUBS[id].title));
           b.addEventListener('pointerdown', (e) => WW.lab.pickUp(e, {
@@ -171,10 +201,10 @@
     /* Glas leeren; im Rätsel bleibt, was die Stufe vorgibt */
     function empty(g) {
       const start = rd.active && rd.active.def.start && rd.active.def.start[g.n - 1];
-      g.cont = { ...(start || {}) }; g.last = null; g.fizz = 0; g.stir = 0; g.bub.length = 0;
+      g.cont = { ...(start || {}) }; g.last = null; g.fizz = 0; g.stir = 0; g.bub.length = 0; g.show = null; g.seen = []; g.hint = null;
     }
     function startGlasses(start) {
-      for (const g of glasses) { g.cont = { ...((start && start[g.n - 1]) || {}) }; g.last = null; g.fizz = 0; g.stir = 0; g.spoon = 0; g.bub.length = 0; }
+      for (const g of glasses) { g.cont = { ...((start && start[g.n - 1]) || {}) }; g.last = null; g.fizz = 0; g.stir = 0; g.spoon = 0; g.bub.length = 0; g.show = null; g.seen = []; g.hint = null; }
     }
     /* Wie viele Portionen eines Stoffs hat das Kind schon eingefüllt? */
     function used(id) {
@@ -193,11 +223,13 @@
         g = glasses.reduce((best, c) => (!best || Math.abs(c.x - at[0]) < Math.abs(best.x - at[0]) ? c : best), null);
         if (Math.abs(g.x - at[0]) > spacing() / 2 || at[1] < 70) { notice = TIP.zuweit; refresh(); return; }
       } else g = selected || glasses.find((c) => M.canAdd(c, id)) || glasses[0];
+      if (g.show) { notice = TIP.warten; selected = g; refresh(); return; }
       const gain = M.add(g, id);
       if (gain === null) { notice = M.SUBS[id].kind === 'powder' ? TIP.pulver : TIP.voll; selected = g; refresh(); return; }
       notice = null;
       g.last = id;
-      g.pour = { t: 0.55, id };
+      g.pour = id === 'flamme' ? null : { t: 0.55, id };
+      if (id === 'flamme') g.torch = 1.2;
       if (gain > 0.01) g.fizz = Math.min(7, g.fizz + 3.2 * gain);
       selected = g;
       refresh();
@@ -307,6 +339,119 @@
     }
     const halfWidth = (y) => lerp(GWB, GW, (y - (floor - 2)) / (-(GH - 2)) ) / 2;
 
+    const id_is_white = (s) => s.color[0] + s.color[1] + s.color[2] > 690;
+
+    /* ---------- Spektakuläre Reaktionen (nur ein Bild, kein Rezept) ---------- */
+    const hash = (i, j = 0) => Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
+    function flame(x, y, w, hgt, time, seed, colors) {
+      /* Eine Flamme aus drei ineinander liegenden Zungen */
+      colors.forEach((c, k) => {
+        const f = 1 - k * 0.3, flick = 1 + 0.12 * Math.sin(time * 14 + seed + k) + 0.08 * Math.sin(time * 23 + seed * 2);
+        const hh = hgt * f * flick, ww = w * f, lean = Math.sin(time * 5 + seed) * 5 * f;
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(x - ww, y);
+        ctx.bezierCurveTo(x - ww * 1.1, y - hh * 0.5, x + lean - ww * 0.3, y - hh * 0.7, x + lean, y - hh);
+        ctx.bezierCurveTo(x + lean + ww * 0.3, y - hh * 0.7, x + ww * 1.1, y - hh * 0.5, x + ww, y);
+        ctx.closePath(); ctx.fill();
+      });
+    }
+    function puffs(x, y, n, time, rise, spread, rgb, alpha, seed) {
+      /* Rauch: weiche Wolken, die aufsteigen und größer werden */
+      for (let i = 0; i < n; i++) {
+        const f = (time * 0.35 + hash(i, seed)) % 1, r = 8 + f * 26;
+        const px = x + (hash(i, seed + 1) - 0.5) * spread + Math.sin(time * 1.4 + i) * 10 * f, py = y - f * rise;
+        const gr = ctx.createRadialGradient(px, py, 0, px, py, r);
+        gr.addColorStop(0, `rgba(${rgb}, ${alpha * (1 - f)})`); gr.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+      }
+    }
+    function sparks(x, y, n, time, speed, up, colorOf, seed) {
+      for (let i = 0; i < n; i++) {
+        const life = 0.9 + hash(i, seed) * 0.8, f = ((time * 0.9 + hash(i, seed + 3)) % life) / life;
+        const ang = -Math.PI / 2 + (hash(i, seed + 5) - 0.5) * 2.2, v = speed * (0.5 + hash(i, seed + 7));
+        const px = x + Math.cos(ang) * v * f, py = y + Math.sin(ang) * v * f * up + 90 * f * f;
+        ctx.fillStyle = colorOf(1 - f);
+        ctx.beginPath(); ctx.arc(px, py, 2.2 * (1 - f) + 0.6, 0, TAU); ctx.fill();
+      }
+    }
+    /* Alles, was über dem Glas passiert; p = Fortschritt 0…1 der Reaktion */
+    function drawShow(g, time) {
+      const sh = g.show, x = g.x, top = floor - GH, bot = floor - 8;
+      if (!sh) return;
+      const p = sh.t / sh.dur, pw = Math.min(1.6, 0.8 + sh.power * 0.25);
+      const fade = Math.min(1, Math.min(p * 8, (1 - p) * 4));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fade);
+      if (sh.kind === 'permanganat') {
+        /* erst zischt und raucht es, dann zündet es */
+        const lit = Math.max(0, Math.min(1, (sh.t - 1.8) / 0.6));
+        puffs(x, bot - 20, 7, time, 150 + lit * 90, 40, '200, 190, 210', 0.5 + 0.3 * lit, 1);
+        if (lit > 0) {
+          ctx.globalAlpha = Math.max(0, fade) * lit;
+          const gl = ctx.createRadialGradient(x, bot - 40, 4, x, bot - 40, 120);
+          gl.addColorStop(0, 'rgba(255, 190, 90, 0.55)'); gl.addColorStop(1, 'rgba(255, 140, 40, 0)');
+          ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, bot - 40, 120, 0, TAU); ctx.fill();
+          flame(x, bot - 6, 30 * pw, 130 * pw, time, 1, ['rgba(255, 110, 30, 0.9)', 'rgba(255, 190, 70, 0.95)', 'rgba(255, 244, 190, 0.95)']);
+          if (!calm) sparks(x, bot - 60, 22, time, 80, 1.4, (a) => `rgba(${196 + a * 40}, ${90 + a * 120}, ${220 - a * 100}, ${a})`, 2);
+          puffs(x, bot - 120, 6, time * 0.8, 120, 60, '140, 70, 170', 0.55, 9);
+        }
+      } else if (sh.kind === 'schwefel') {
+        const gl = ctx.createRadialGradient(x, bot - 30, 2, x, bot - 30, 90);
+        gl.addColorStop(0, 'rgba(90, 140, 255, 0.4)'); gl.addColorStop(1, 'rgba(90, 140, 255, 0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, bot - 30, 90, 0, TAU); ctx.fill();
+        for (const dx of [-22, 0, 22]) {
+          flame(x + dx * pw, bot - 6, 12 * pw, (dx ? 50 : 80) * pw, time, dx, ['rgba(40, 90, 255, 0.85)', 'rgba(110, 170, 255, 0.9)', 'rgba(210, 232, 255, 0.9)']);
+        }
+        puffs(x, bot - 90, 6, time, 140, 40, '210, 200, 230', 0.4, 4);
+      } else if (sh.kind === 'magnesium') {
+        /* gleißend hell, aber ohne Blitzen: das Licht schwillt nur sanft an und ab */
+        const pulse = calm ? 1 : 0.9 + 0.1 * Math.sin(time * 6);
+        const r = (110 + 40 * pw) * pulse;
+        const gl = ctx.createRadialGradient(x, bot - 40, 2, x, bot - 40, r);
+        gl.addColorStop(0, 'rgba(255, 255, 255, 0.98)'); gl.addColorStop(0.3, 'rgba(255, 255, 245, 0.7)'); gl.addColorStop(1, 'rgba(255, 255, 240, 0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, bot - 40, r, 0, TAU); ctx.fill();
+        if (!calm) sparks(x, bot - 40, 24, time, 70, 1.2, (a) => `rgba(255, 255, 230, ${a})`, 6);
+        puffs(x, bot - 60, 4, time, 120, 40, '240, 240, 240', 0.35, 8);
+      } else if (sh.kind === 'natrium') {
+        /* Das Natriumstück flitzt auf dem Wasser, zischt und brennt gelb */
+        const st = g.s.aq > 0.1 ? floor - 8 - g.s.aq * UNIT : bot - 20, run = Math.min(1, p * 1.4);
+        const bx = x + Math.sin(time * 3.1 + 1) * 34 * (1 - p * 0.5), by = st - 4;
+        const size = 9 * (1 - 0.7 * run) * pw ** 0.5 + 2;
+        for (let i = 0; i < 10; i++) {
+          const f = (time * 0.9 + hash(i)) % 1;
+          ctx.fillStyle = `rgba(235, 245, 255, ${0.6 * (1 - f)})`;
+          ctx.beginPath(); ctx.arc(bx + (hash(i, 2) - 0.5) * 40, by - f * 70, 3 + f * 8, 0, TAU); ctx.fill();
+        }
+        if (!calm) sparks(bx, by, 10, time, 40, 1, (a) => `rgba(255, ${190 + a * 40}, 80, ${a})`, 11);
+        flame(bx, by - size * 0.5, size * 1.2, 26 * pw, time, 3, ['rgba(255, 170, 30, 0.9)', 'rgba(255, 220, 90, 0.95)']);
+        ctx.fillStyle = '#d6dbe4'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, by, size, 0, TAU); ctx.fill(); ctx.stroke();
+      } else if (sh.kind === 'fontaene') {
+        /* Fontäne: Tropfen schießen hoch und fallen als Schaum zurück */
+        const n = 46, height = 170 + 40 * pw;
+        for (let i = 0; i < n; i++) {
+          const life = 1.2 + hash(i) * 0.6, f = ((time * 1.1 + hash(i, 4)) % life) / life;
+          const dx = (hash(i, 8) - 0.5) * 70 * f * 1.6, py = top + 24 - Math.sin(f * Math.PI) * height * (0.55 + 0.45 * hash(i, 6));
+          ctx.fillStyle = hash(i, 9) > 0.45 ? 'rgba(255, 244, 226, 0.95)' : 'rgba(104, 62, 36, 0.9)';
+          ctx.beginPath(); ctx.arc(x + dx, py, 3 + hash(i, 2) * 5, 0, TAU); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255, 244, 226, 0.95)';
+        for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(x - 44 + i * 11, top + 6 - hash(i) * 10, 8 + hash(i, 1) * 5, 0, TAU); ctx.fill(); }
+      }
+      ctx.restore();
+      /* Die Zündflamme selbst, kurz über dem Glas */
+    }
+    function drawTorch(g, time) {
+      if (!(g.torch > 0)) return;
+      const f = Math.min(1, g.torch / 0.4), x = g.x - 50 * (1 - f), y = floor - GH - 18 + 14 * (1 - f);
+      ctx.save();
+      ctx.globalAlpha = f;
+      ctx.fillStyle = '#e8eef6'; ctx.beginPath(); ctx.roundRect(x - 5, y + 6, 10, 38, 3); ctx.fill();
+      flame(x, y + 8, 9, 30, time, 5, ['rgba(255, 140, 40, 0.95)', 'rgba(255, 220, 110, 0.95)']);
+      ctx.restore();
+    }
+
     function drawGlass(g, a, time, dt) {
       const x = g.x, bot = floor - 2, inner = bot - 6;
       const k = 1 - Math.exp(-dt * 5);
@@ -357,6 +502,15 @@
       }
       pile(g.s.sedN, 'rgba(244, 244, 238, 0.95)', 1);
       pile(g.s.sedS, 'rgba(255, 255, 255, 0.95)', 4);
+      /* Pulver der Spektakulär-Stoffe und Reste: liegen am Boden (Kaliumpermanganat nur, soweit es sich nicht löst) */
+      let shift = 7;
+      for (const id of Object.keys(g.cont)) {
+        if (id === 'natron' || id === 'salz' || id === 'natrium' || !M.SOLID(id)) continue;
+        const want = id === 'kmno4' ? a.sedKm : id === 'lauge' ? 0 : g.cont[id];
+        g.s.pl[id] = lerp(g.s.pl[id] || 0, want, k);
+        pile(g.s.pl[id], rgba(M.SUBS[id].color, 0.95), shift++);
+      }
+      for (const id of Object.keys(g.s.pl)) if (!(id in g.cont)) { g.s.pl[id] = lerp(g.s.pl[id], 0, k); pile(g.s.pl[id], rgba(M.SUBS[id].color, 0.95), 3); }
       /* Sprudeln: Blasen steigen auf, oben liegt Schaum */
       if (g.fizz > 0 && g.s.aq > 0.1) {
         if (!calm) {
@@ -389,7 +543,7 @@
       if (g.pour) {
         const s = M.SUBS[g.pour.id], f = g.pour.t / 0.55, stop = Math.min(inner, Math.min(aqTop, oilTop) + 4);
         if (s.kind === 'powder') {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.fillStyle = id_is_white(s) ? 'rgba(255, 255, 255, 0.95)' : rgba(s.color, 0.95);
           for (let i = 0; i < 14; i++) {
             const p = ((1 - f) * 2 + i * 0.13) % 1;
             ctx.beginPath(); ctx.arc(x + Math.sin(i * 3.1) * 7, lerp(floor - GH - 30, stop, p), 2, 0, TAU); ctx.fill();
@@ -449,6 +603,8 @@
       }
       ctx.restore();
 
+      drawShow(g, time);
+      drawTorch(g, time);
       /* Name und Auswahl */
       ctx.save();
       ctx.fillStyle = 'rgba(255, 226, 160, 0.95)'; ctx.font = '600 14px system-ui, sans-serif';
@@ -503,6 +659,8 @@
       time += dt; last = now;
       if (!resize()) return;
       for (const g of glasses) {
+        if (g.show) { g.show.t += dt; if (g.show.t >= g.show.dur) { M.finish(g); refresh(); changed(); } }
+        g.torch = Math.max(0, (g.torch || 0) - dt);
         g.fizz = Math.max(0, g.fizz - dt); g.stir = Math.max(0, g.stir - dt); g.spoon = Math.max(0, g.spoon - dt);
         if (g.pour && (g.pour.t -= dt) <= 0) g.pour = null;
       }
@@ -533,7 +691,7 @@
   if (WW.speech) {
     WW.speech.known(Object.values(NAMES), Object.values(INFO), Object.values(M.MSG), Object.values(TIP), Object.values(SCALE_WORDS),
       Object.values(M.SUBS).map((s) => s.title), 'Mischlabor', 'Farben des Rotkohlsafts',
-      WW.lab.riddleTexts(M.LEVELS));
+      Object.values(GROUP_NOTE), WW.lab.riddleTexts(M.LEVELS));
   }
 
   WW.addLesson({
