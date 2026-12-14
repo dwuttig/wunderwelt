@@ -227,6 +227,7 @@ if (WW.mixing && WW.mixing.LEVELS) {
     expect(name + ': leere Gläser lösen es nicht', !def.check(glasses(def)).done);
     const gs = glasses(def), need = {};
     for (const [i, id] of def.solve) { need[id] = (need[id] || 0) + 1; expect(name + ': Lösung passt ins Glas', X.add(gs[i], id) !== null); }
+    for (const g of gs) { if (g.show) X.finish(g); }
     expect(name + ': Musterlösung löst es', def.check(gs).done);
     for (const id of Object.keys(need)) expect(name + ': Lösung nutzt nur erlaubte Stoffe (' + id + ')', (def.allowed[id] || 0) >= need[id]);
     for (const id of Object.keys(def.allowed)) expect(name + ': allowed kennt ' + id, !!X.SUBS[id]);
@@ -257,6 +258,38 @@ if (WW.mixing && WW.mixing.LEVELS) {
   expect('Essig statt Zitrone ist nicht röter', !fill(L.roeter, [1, 'kohl'], [1, 'wasser'], [1, 'essig']).done);
   expect('Base mit zu wenig Säure ist nicht neutral (mit Hinweis)', (() => { const r = fill(L.umgekehrt, [0, 'essig']); return !r.done && !!r.note; })());
   expect('Base mit zu viel Säure ist nicht neutral', !fill(L.umgekehrt, [0, 'essig'], [0, 'zitrone'], [0, 'essig']).done);
+  expect('Mischlabor: 25 Stufen', X.LEVELS.length >= 25);
+  expect('Cola-Fontäne: Wasser und Bonbons allein nicht (mit Hinweis)', (() => { const r = fill(L.fontaene, [0, 'wasser'], [0, 'mentos']); return !r.done && !!r.note; })());
+  expect('Schwefel nass angezündet brennt nicht', !fill(L.blauflamme, [0, 'wasser'], [0, 'schwefel'], [0, 'flamme']).done);
+  expect('Schwefel ohne Flamme brennt nicht', !fill(L.blauflamme, [0, 'schwefel']).done);
+  expect('Kaliumpermanganat mit Wasser zündet nicht (mit Hinweis)', (() => { const r = fill(L.selbstzuender, [0, 'wasser'], [0, 'kmno4'], [0, 'glycerin']); return !r.done && !!r.note; })());
+  expect('Natrium ohne Wasser macht keine Lauge', !fill(L.lauge, [0, 'kohl'], [0, 'natrium']).done);
+  expect('Zahnpasta ohne Seife ist kein Schaumberg (mit Hinweis)', (() => { const r = fill(L.zahnpasta, [0, 'peroxid'], [0, 'peroxid'], [0, 'hefe']); return !r.done; })());
+  expect('Lila Wasser: ohne Wasser löst sich nichts', !fill(L.lila, [0, 'kmno4']).done);
+}
+
+/* Mischlabor: spektakuläre Reaktionen (Shows) */
+if (WW.mixing && WW.mixing.finish) {
+  const X = WW.mixing, expect = (name, ok) => { if (!ok) problems.push('Mischlabor-Show: ' + name); };
+  const glass = (cont) => ({ cont: { ...cont } });
+  const run = (...ids) => { const g = glass({}); for (const id of ids) X.add(g, id); return g; };
+  const kind = (g) => g.show && g.show.kind;
+  expect('Kaliumpermanganat + Glycerin trocken zündet', kind(run('kmno4', 'glycerin')) === 'permanganat' && kind(run('glycerin', 'kmno4')) === 'permanganat');
+  expect('mit Wasser zündet es nicht', kind(run('wasser', 'kmno4', 'glycerin')) !== 'permanganat' && X.describe(run('wasser', 'kmno4', 'glycerin'), false).includes('kmNass'));
+  expect('Kaliumpermanganat färbt Wasser violett', (() => { const c = X.analyse(glass({ kmno4: 1, wasser: 2 })).color; return c[0] > 100 && c[1] < 80 && c[2] > 110; })());
+  expect('Schwefel braucht Flamme und trockenes Glas', !kind(run('schwefel')) && kind(run('schwefel', 'flamme')) === 'schwefel' && !kind(run('wasser', 'schwefel', 'flamme')) && run('wasser', 'schwefel', 'flamme').hint === 'brenntNass');
+  expect('Magnesium brennt, übrig bleibt Magnesiumoxid', (() => { const g = run('magnesium', 'flamme'); const k = kind(g); X.finish(g); return k === 'magnesium' && g.cont.mgo === 1 && !g.cont.magnesium && !g.show; })());
+  expect('Flamme im leeren Glas oder ohne Brennbares tut nichts', run('flamme').hint === 'flammeLeer' && !kind(run('wasser', 'flamme')) && run('wasser', 'flamme').hint === 'flammeNichts');
+  expect('Natrium mit Wasser gibt Lauge, Rotkohl wird blau', (() => { const g = run('kohl', 'wasser', 'natrium'); const k = kind(g); X.finish(g); const a = X.analyse(g); return k === 'natrium' && g.cont.lauge === 1 && !g.cont.natrium && a.kind === 'base' && a.ph > 8.5 && a.color[2] > 200; })());
+  expect('Natrium trocken oder im Öl bleibt ruhig', !kind(run('natrium')) && !kind(run('oel', 'natrium')) && X.describe(run('oel', 'natrium'), false).includes('natriumOel'));
+  expect('Säure macht Lauge unschädlich, ohne Sprudeln', (() => { const g = run('wasser', 'natrium'); X.finish(g); X.add(g, 'essig'); X.add(g, 'essig'); return X.analyse(g).reacted === 0 && X.analyse(g).kind !== 'base'; })());
+  expect('Cola + Bonbons: Fontäne', kind(run('cola', 'mentos')) === 'fontaene' && !kind(run('wasser', 'mentos')));
+  expect('Fontäne verbraucht die Bonbons', (() => { const g = run('cola', 'cola', 'cola', 'cola', 'mentos'); X.finish(g); return !g.cont.mentos && g.cont.cola === 1; })());
+  expect('Peroxid + Hefe sprudelt, mit Seife Schaum', X.add(run('peroxid'), 'hefe') > 0.5 && X.analyse(run('peroxid', 'hefe')).foam === 0 && X.analyse(run('peroxid', 'peroxid', 'seife', 'seife', 'hefe')).foam > 2 && X.analyse(run('peroxid', 'peroxid', 'seife', 'seife', 'hefe')).foam <= X.FOAM_MAX);
+  expect('Peroxid ohne Hefe tut nichts', X.analyse(run('peroxid', 'seife')).foam === 0 && X.analyse(run('peroxid', 'seife')).gasO2 === 0);
+  expect('während einer Reaktion wartet das Glas', (() => { const g = run('kmno4', 'glycerin'); return X.add(g, 'wasser') === null && !X.canAdd(g, 'kmno4'); })());
+  expect('Sätze und Infos zu allen Shows vorhanden', ['kmno4', 'schwefel', 'magnesium', 'natrium', 'cola', 'mentos', 'peroxid', 'hefe'].every((id) => X.SUBS[id]) && Object.keys(X.SHOWS).every((k) => X.MSG['show' + k[0].toUpperCase() + k.slice(1)]) && [run('kmno4', 'glycerin'), run('schwefel', 'flamme'), run('magnesium', 'flamme'), run('wasser', 'natrium'), run('cola', 'mentos'), run('peroxid', 'peroxid', 'seife', 'hefe'), run('flamme'), run('natrium')].every((g) => X.describe(g, true).every((k) => X.MSG[k])));
+  expect('Mischlabor-Stoffe: Reste sind nicht im Inventar', ['braunstein', 'mgo', 'lauge'].every((id) => X.SUBS[id].hidden));
 }
 
 /* Stromlabor: Wann fließt Strom? */

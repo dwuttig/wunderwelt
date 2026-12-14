@@ -4,7 +4,7 @@
      start    Gläser, die schon gefüllt sind: { 0: { stoff: portionen } } (Glas 1 = Nr. 0)
      solve    Musterlösung als Liste [Glas-Nr., Stoff] (wird in dieser Reihenfolge eingefüllt)
      check    bekommt die drei Gläser ({ cont, stir }) und liefert { done, note? }
-   Die Stufen steigen von leicht nach knifflig (18 Stück).
+   Die Stufen steigen von leicht nach knifflig (25 Stück).
    tools/check.js prüft jede Stufe: Musterlösung löst, die Startgläser allein nicht. */
 (function (WW) {
   'use strict';
@@ -238,6 +238,81 @@
         const ok = a1.foam > a0.foam + 1;
         return { done: ok, note: !ok && a1.foam > 0.05 ? LEVELS[17].texts[0] : undefined };
       },
+    },
+    {
+      id: 'lila', title: 'Lila Wasser',
+      task: 'Färbe <b>Wasser</b> kräftig <b>violett</b>! Du hast ein einziges Körnchen <b>Kaliumpermanganat</b>.',
+      hint: 'Kaliumpermanganat ist ein dunkelviolettes Pulver. Es braucht Flüssigkeit, um sich zu lösen. Gib erst das Wasser ins Glas.',
+      allowed: { kmno4: 1, wasser: 3 },
+      win: '⭐ Geschafft! Schon ein winziges Körnchen färbt eine ganze Portion Wasser <b>violett</b>. So kräftig färbt kaum ein anderer Stoff.',
+      solve: [[0, 'wasser'], [0, 'wasser'], [0, 'kmno4']],
+      check: (gs) => ({ done: any(gs, (g, a) => a.kmSolved > 0.5 && a.sedKm < 0.01) }),
+    },
+    {
+      id: 'fontaene', title: 'Die Cola-Fontäne',
+      task: 'Lass in einem Glas eine <b>Fontäne</b> hochschießen! Du hast Cola, Minzbonbons und Wasser.',
+      hint: 'In der Cola steckt gelöstes Gas. Die rauen Bonbons helfen dem Gas, auf einmal herauszukommen. Wasser allein hat kein Gas.',
+      allowed: { cola: 3, mentos: 2, wasser: 1 },
+      win: '⭐ Geschafft! An der rauen Oberfläche der Bonbons sammelt sich das Gas der Cola blitzschnell zu Blasen. Sie drücken die Cola als <b>Fontäne</b> nach oben.',
+      texts: ['Ohne Gas in der Flüssigkeit gibt es keine Fontäne. Welche Flüssigkeit prickelt?'],
+      solve: [[0, 'cola'], [0, 'cola'], [0, 'mentos']],
+      check: (gs) => ({
+        done: gs.some((g) => (g.seen || []).includes('fontaene')),
+        note: any(gs, (g) => g.cont.mentos > 0 && !g.cont.cola) ? LEVELS[19].texts[0] : undefined,
+      }),
+    },
+    {
+      id: 'blauflamme', title: 'Die blaue Flamme',
+      task: 'Zünde den <b>Schwefel</b> an, sodass er mit <b>blauer Flamme</b> brennt!',
+      hint: 'Du hast ein gelbes Pulver und eine <b>Zündflamme</b>. Zum Anzünden muss das Pulver <b>trocken</b> sein: Lass das Wasser weg.',
+      allowed: { schwefel: 1, flamme: 2, wasser: 1 },
+      win: '⭐ Geschafft! Schwefel verbrennt mit blauer Flamme. Dabei verbindet er sich mit Sauerstoff zu dem stechenden Gas <b>Schwefeldioxid</b>. Das war nur am Bildschirm: <b>Nicht nachmachen!</b>',
+      solve: [[0, 'schwefel'], [0, 'flamme']],
+      check: (gs) => ({ done: gs.some((g) => (g.seen || []).includes('schwefel')) }),
+    },
+    {
+      id: 'blitz', title: 'Ein neuer Stoff',
+      task: 'Verbrenne <b>Magnesium</b> mit der Zündflamme. Danach soll im Glas ein <b>neuer weißer Stoff</b> liegen.',
+      hint: 'Zünde das trockene Magnesium an und warte, bis die Reaktion vorbei ist. Das Licht ist grell, aber nur am Bildschirm.',
+      allowed: { magnesium: 1, flamme: 1 },
+      win: '⭐ Geschafft! Magnesium hat sich beim Brennen mit Sauerstoff verbunden. Übrig bleibt weißes <b>Magnesiumoxid</b>: ein ganz neuer Stoff. <b>Nicht nachmachen!</b>',
+      solve: [[0, 'magnesium'], [0, 'flamme']],
+      check: (gs) => ({ done: any(gs, (g) => g.cont.mgo > 0) }),
+    },
+    {
+      id: 'selbstzuender', title: 'Feuer ohne Streichholz',
+      task: 'Bring <b>Kaliumpermanganat</b> und <b>Glycerin</b> so zusammen, dass sie <b>von allein</b> anfangen zu brennen. Du darfst keine Zündflamme benutzen.',
+      hint: 'Kaliumpermanganat gibt Sauerstoff ab und setzt das Glycerin in Brand. Das klappt nur, wenn es <b>trocken</b> ist: Wasser nimmt die Wärme weg.',
+      allowed: { kmno4: 1, glycerin: 1, wasser: 1 },
+      win: '⭐ Geschafft! Kaliumpermanganat gibt Sauerstoff ab. Dabei wird es so heiß, dass das Glycerin brennt. Übrig bleibt <b>Braunstein</b>. <b>Nicht nachmachen!</b>',
+      texts: ['Mit Wasser im Glas zündet es nicht. Starte neu und lass das Wasser weg.'],
+      solve: [[0, 'kmno4'], [0, 'glycerin']],
+      check: (gs) => ({
+        done: gs.some((g) => (g.seen || []).includes('permanganat')),
+        note: any(gs, (g, a) => g.cont.kmno4 > 0 && g.cont.glycerin > 0 && a.wet > 0) ? LEVELS[22].texts[0] : undefined,
+      }),
+    },
+    {
+      id: 'lauge', title: 'Wasser wird zur Lauge',
+      task: 'Wirf ein Stück <b>Natrium</b> ins Wasser. Der <b>Rotkohlsaft</b> soll danach <b>blau</b> sein: Es entsteht eine Base!',
+      hint: 'Natrium reagiert mit Wasser, es zischt und flitzt. Dabei entsteht eine <b>Lauge</b>. Du brauchst Rotkohlsaft und Wasser im Glas. Warte, bis alles vorbei ist.',
+      allowed: { natrium: 1, kohl: 1, wasser: 2 },
+      win: '⭐ Geschafft! Natrium und Wasser bilden Wasserstoff und eine <b>Lauge</b>. Das ist eine starke Base, darum wird der Rotkohlsaft blau. <b>Nicht nachmachen!</b>',
+      solve: [[0, 'kohl'], [0, 'wasser'], [0, 'natrium']],
+      check: (gs) => ({ done: any(gs, (g, a) => a.kohl && a.laugeLeft > 0.02 && a.kind === 'base') }),
+    },
+    {
+      id: 'zahnpasta', title: 'Elefantenzahnpasta',
+      task: 'Lass einen <b>Schaumberg</b> aus Sauerstoff entstehen! Du hast Wasserstoffperoxid, Hefe und Seife.',
+      hint: 'Die Hefe zerlegt das Wasserstoffperoxid in Wasser und Sauerstoff. Die Seife fängt den Sauerstoff ein. Nimm <b>zwei Portionen Seife</b> und <b>zwei Portionen Wasserstoffperoxid</b>.',
+      allowed: { peroxid: 2, hefe: 1, seife: 2 },
+      win: '⭐ Geschafft! Hefe zerlegt das Wasserstoffperoxid in Wasser und <b>Sauerstoff</b>. Die Seife macht daraus Schaum. Man nennt das Elefantenzahnpasta. <b>Nicht nachmachen!</b>',
+      texts: ['Es sprudelt, aber der Schaum ist noch niedrig. Probiere mehr Seife und mehr Wasserstoffperoxid.'],
+      solve: [[0, 'peroxid'], [0, 'peroxid'], [0, 'seife'], [0, 'seife'], [0, 'hefe']],
+      check: (gs) => ({
+        done: any(gs, (g, a) => a.gasO2 > 0 && a.foam > 2),
+        note: any(gs, (g, a) => a.gasO2 > 0 && a.foam <= 2) ? LEVELS[24].texts[0] : undefined,
+      }),
     },
   ];
 
